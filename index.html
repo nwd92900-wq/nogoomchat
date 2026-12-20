@@ -1,1 +1,72 @@
-<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>نجوم شات</title><body style="font-family:system-ui,sans-serif;background:#0b1020;color:#eef1ff;text-align:center;padding:50px 20px"><div id="c">جارِ التحميل…</div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>var s=supabase.createClient("https://ntqylwbhombmcjavlvtw.supabase.co","sb_publishable_c7Ie9NXI61xMX2NGygBcIQ_uxG7UwjU");s.auth.getSession().then(function(r){var c=document.getElementById("c"),u=r.data.session;c.innerHTML=u?"<h2>أهلاً</h2><p>"+u.user.email+"</p><button id=\"x\">تسجيل الخروج</button>":"<h2>نجوم شات</h2><p>سجّل دخولك بجوجل</p><button id=\"b\">تسجيل الدخول بجوجل</button>";var b=document.getElementById(u?"x":"b");b.style="padding:14px 24px;border:0;border-radius:12px;background:#fff;color:#111;font-size:16px";b.onclick=function(){u?s.auth.signOut().then(function(){location.reload()}):s.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}})}})</script>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نجوم شات</title>
+<style>
+  body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#0b1020;color:#eef1ff;text-align:center;margin:0;padding:56px 22px}
+  h1{font-size:28px;margin:0 0 10px}
+  h2{font-size:23px;margin:0 0 10px}
+  p{color:#aab3d4;margin:0 0 22px;line-height:1.8}
+  button{padding:15px 26px;border:0;border-radius:14px;background:#fff;color:#111;font-size:17px;font-weight:600;cursor:pointer}
+  button.ghost{background:transparent;color:#aab3d4;border:1px solid #2a3358;font-weight:400;font-size:15px;padding:11px 20px}
+  #dbg{margin-top:28px;font-size:12px;color:#6b76a3;word-break:break-all;line-height:1.7}
+</style>
+</head>
+<body>
+<h1>نجوم شات</h1>
+<div id="c"><p>جارِ التحميل…</p></div>
+<div id="dbg"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+var SB_URL = "https://ntqylwbhombmcjavlvtw.supabase.co";
+var SB_KEY = "sb_publishable_c7Ie9NXI61xMX2NGygBcIQ_uxG7UwjU";
+var sb = supabase.createClient(SB_URL, SB_KEY, {
+  auth: { flowType: "implicit", detectSessionInUrl: true, persistSession: true }
+});
+var box = document.getElementById("c");
+var dbg = document.getElementById("dbg");
+
+function showLogin(note) {
+  box.innerHTML = '<p>سجّل دخولك بجوجل</p><button id="login">تسجيل الدخول بجوجل</button>';
+  document.getElementById("login").onclick = function () {
+    sb.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: location.origin + location.pathname }
+    });
+  };
+  dbg.textContent = note || "";
+}
+
+function showUser(session) {
+  dbg.textContent = "";
+  box.innerHTML = '<h2>أهلاً ' + (session.user.email || "") + '</h2><p>دخلت بنجاح ✅</p><button class="ghost" id="logout">تسجيل الخروج</button>';
+  document.getElementById("logout").onclick = function () {
+    sb.auth.signOut().then(function () { location.reload(); });
+  };
+}
+
+sb.auth.onAuthStateChange(function (event, session) {
+  if (session) showUser(session);
+});
+
+function check(attempt) {
+  sb.auth.getSession().then(function (res) {
+    if (res && res.data && res.data.session) { showUser(res.data.session); return; }
+    if (attempt < 4) { setTimeout(function () { check(attempt + 1); }, 700); return; }
+    var h = location.hash || "";
+    var q = location.search || "";
+    var note = "";
+    if (h.indexOf("error") > -1) { note = "خطأ من السيرفر: " + decodeURIComponent(h).slice(0, 400); }
+    else if (q.indexOf("error") > -1) { note = "خطأ من السيرفر: " + decodeURIComponent(q).slice(0, 400); }
+    else if (h.length > 3) { note = "الرابط رجع ببيانات لكن مفيش جلسة: " + decodeURIComponent(h).slice(0, 250); }
+    else if (q.length > 3) { note = "الرابط رجع ببيانات لكن مفيش جلسة: " + decodeURIComponent(q).slice(0, 250); }
+    showLogin(note);
+  });
+}
+check(0);
+</script>
+</body>
+</html>
