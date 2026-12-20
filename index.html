@@ -1,72 +1,147 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>نجوم شات</title>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#0e1424">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" href="./favicon-32.png">
+
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>نجوم شات — الدخول</title>
 <style>
-  body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#0b1020;color:#eef1ff;text-align:center;margin:0;padding:56px 22px}
-  h1{font-size:28px;margin:0 0 10px}
-  h2{font-size:23px;margin:0 0 10px}
-  p{color:#aab3d4;margin:0 0 22px;line-height:1.8}
-  button{padding:15px 26px;border:0;border-radius:14px;background:#fff;color:#111;font-size:17px;font-weight:600;cursor:pointer}
-  button.ghost{background:transparent;color:#aab3d4;border:1px solid #2a3358;font-weight:400;font-size:15px;padding:11px 20px}
-  #dbg{margin-top:28px;font-size:12px;color:#6b76a3;word-break:break-all;line-height:1.7}
-</style>
-</head>
+:root{--gold:#c9920c;--gold2:#f0c33e;--ink:#3d3113;--muted:#8a7648;--cream:#fdf7e8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;color:var(--ink);
+  background:
+   radial-gradient(120% 70% at 50% -10%,#fff8e2 0%,#fbeecd 45%,#f6e3b6 100%);
+  display:flex;align-items:center;justify-content:center;padding:26px 18px;min-height:100vh}
+.wrap{width:100%;max-width:390px}
+.logo{width:92px;height:92px;margin:0 auto 14px;border-radius:28px;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(145deg,#fff6d6,#f2c65a 55%,#c9920c);
+  box-shadow:0 18px 40px rgba(180,130,20,.32),inset 0 1px 0 rgba(255,255,255,.7)}
+.logo svg{width:52px;height:52px}
+h1{font-size:26px;margin:0 0 6px;text-align:center;letter-spacing:.2px}
+.sub{text-align:center;color:var(--muted);font-size:13.5px;margin:0 0 24px;line-height:1.6}
+.card{background:rgba(255,255,255,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.9);border-radius:26px;padding:20px 18px 18px;
+  box-shadow:0 24px 60px rgba(140,100,20,.16)}
+.btn{width:100%;border:0;border-radius:16px;padding:15px 16px;font-size:15px;font-weight:700;font-family:inherit;
+  display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;transition:transform .08s}
+.btn:active{transform:scale(.98)}
+.btn svg{width:20px;height:20px;flex:0 0 20px}
+.google{background:#fff;color:#1f1f1f;box-shadow:0 6px 18px rgba(120,90,20,.14);border:1px solid #efe6d2}
+.gold{background:linear-gradient(140deg,var(--gold2),var(--gold));color:#3a2a05;
+  box-shadow:0 12px 26px rgba(190,140,20,.34)}
+.ghost{background:transparent;color:var(--muted);font-weight:600;font-size:13.5px;box-shadow:none;padding:12px}
+.or{display:flex;align-items:center;gap:10px;color:#b8a679;font-size:11.5px;margin:16px 2px}
+.or:before,.or:after{content:"";flex:1;height:1px;background:#eadfc6}
+.row{display:flex;gap:8px;direction:ltr}
+.pfx{flex:0 0 78px;display:flex;align-items:center;justify-content:center;gap:5px;background:#fff;
+  border:1px solid #eadfc6;border-radius:14px;font-size:13.5px;color:#6b5a2e;font-weight:600}
+input{width:100%;border:1px solid #eadfc6;background:#fff;border-radius:14px;padding:14px 14px;font-size:15px;
+  font-family:inherit;color:var(--ink);outline:none;direction:ltr;text-align:left}
+input:focus{border-color:var(--gold2);box-shadow:0 0 0 3px rgba(240,195,62,.22)}
+.hint{font-size:11.5px;color:var(--muted);margin:8px 2px 0;line-height:1.6;text-align:center}
+.err{color:#c0392b;font-size:12.5px;text-align:center;margin:8px 0 0;min-height:16px}
+.ok{color:#1f7a45}
+.code{letter-spacing:10px;text-align:center;font-size:20px;font-weight:700;direction:ltr}
+.terms{text-align:center;color:#a9986d;font-size:11px;margin:18px 4px 0;line-height:1.7}
+.terms b{color:#8a7648}
+.back{background:none;border:0;color:var(--muted);font-size:12.5px;font-family:inherit;cursor:pointer;
+  display:block;margin:12px auto 0}
+</style></head>
 <body>
-<h1>نجوم شات</h1>
-<div id="c"><p>جارِ التحميل…</p></div>
-<div id="dbg"></div>
+<div class="wrap">
+  <div class="logo">
+    <svg viewBox="0 0 64 64"><defs><linearGradient id="s1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fffdf3"/><stop offset="1" stop-color="#ffe9a6"/></linearGradient></defs>
+      <path d="M32 6l7.6 16.4 18 2.2-13.3 12.2 3.6 17.8L32 46l-15.9 8.6 3.6-17.8L6.4 24.6l18-2.2z"
+        fill="url(#s1)" stroke="#b8860b" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="24" cy="24" r="3.2" fill="#fff" opacity=".9"/>
+    </svg>
+  </div>
+  <h1>نجوم شات</h1>
+  <p class="sub">ادخل، اتكلم في الغرف، وكوّن صحاب</p>
+
+  <div class="card">
+    <button class="btn google" id="gbtn">
+      <svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.5 30.2 0 24 0 14.6 0 6.4 5.4 2.5 13.3l7.8 6c1.9-5.6 7.1-9.8 13.7-9.8z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-2.8-.4-4.1H24v8.4h12.5c-.3 2.1-1.7 5.2-4.8 7.3l7.5 5.8c4.4-4.1 6.9-10.1 6.9-17.4z"/><path fill="#FBBC05" d="M10.3 28.7A14.6 14.6 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.8-6A24 24 0 0 0 0 24c0 3.9.9 7.5 2.5 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2 1.4-4.8 2.4-8.4 2.4-6.6 0-11.8-4.2-13.7-9.9l-7.8 6C6.4 42.6 14.6 48 24 48z"/></svg>
+      كمّل بحساب جوجل
+    </button>
+
+    <div class="or">أو برقم الموبايل</div>
+
+    <div id="step1">
+      <div class="row">
+        <div class="pfx"><svg viewBox="0 0 24 16" style="width:17px;height:12px;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.06)"><rect width="24" height="16" fill="#fff"/><rect width="24" height="5.33" fill="#ce1126"/><rect y="10.67" width="24" height="5.33" fill="#000"/><path d="M12 5.6l.9 2.1 2.2.2-1.7 1.5.5 2.2-1.9-1.2-1.9 1.2.5-2.2L8.9 7.9l2.2-.2z" fill="#c9a227"/></svg> +20</div>
+        <input id="phone" type="tel" inputmode="numeric" placeholder="1xxxxxxxxx" autocomplete="tel">
+      </div>
+      <div class="err" id="e1"></div>
+      <button class="btn gold" id="sendOtp" style="margin-top:12px">ابعت كود التحقق</button>
+      <p class="hint">هيوصلك كود 6 أرقام على الموبايل</p>
+    </div>
+
+    <div id="step2" hidden>
+      <input id="code" class="code" type="tel" inputmode="numeric" maxlength="6" placeholder="------">
+      <div class="err" id="e2"></div>
+      <button class="btn gold" id="verify" style="margin-top:12px">تأكيد الدخول</button>
+      <button class="back" id="back1">غيّر الرقم</button>
+    </div>
+
+    <button class="btn ghost" id="guest">دخول كزائر</button>
+  </div>
+
+  <p class="terms">بالدخول أنت موافق على <b>شروط الاستخدام</b> و<b>سياسة الخصوصية</b></p>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-var SB_URL = "https://ntqylwbhombmcjavlvtw.supabase.co";
-var SB_KEY = "sb_publishable_c7Ie9NXI61xMX2NGygBcIQ_uxG7UwjU";
-var sb = supabase.createClient(SB_URL, SB_KEY, {
-  auth: { flowType: "implicit", detectSessionInUrl: true, persistSession: true }
-});
-var box = document.getElementById("c");
-var dbg = document.getElementById("dbg");
+var sb = supabase.createClient("https://ntqylwbhombmcjavlvtw.supabase.co", "sb_publishable_c7Ie9NXI61xMX2NGygBcIQ_uxG7UwjU");
+var NEXT = "./rooms.html";
+function go() { location.href = NEXT; }
+function err(id, m, ok) { var e = document.getElementById(id); e.textContent = m || ""; e.className = "err" + (ok ? " ok" : ""); }
 
-function showLogin(note) {
-  box.innerHTML = '<p>سجّل دخولك بجوجل</p><button id="login">تسجيل الدخول بجوجل</button>';
-  document.getElementById("login").onclick = function () {
-    sb.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: location.origin + location.pathname }
-    });
-  };
-  dbg.textContent = note || "";
-}
+document.getElementById("gbtn").onclick = function () {
+  sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname.replace(/[^/]*$/, "") + "rooms.html" } });
+};
 
-function showUser(session) {
-  dbg.textContent = "";
-  box.innerHTML = '<h2>أهلاً ' + (session.user.email || "") + '</h2><p>دخلت بنجاح ✅</p><button class="ghost" id="logout">تسجيل الخروج</button>';
-  document.getElementById("logout").onclick = function () {
-    sb.auth.signOut().then(function () { location.reload(); });
-  };
-}
-
-sb.auth.onAuthStateChange(function (event, session) {
-  if (session) showUser(session);
-});
-
-function check(attempt) {
-  sb.auth.getSession().then(function (res) {
-    if (res && res.data && res.data.session) { showUser(res.data.session); return; }
-    if (attempt < 4) { setTimeout(function () { check(attempt + 1); }, 700); return; }
-    var h = location.hash || "";
-    var q = location.search || "";
-    var note = "";
-    if (h.indexOf("error") > -1) { note = "خطأ من السيرفر: " + decodeURIComponent(h).slice(0, 400); }
-    else if (q.indexOf("error") > -1) { note = "خطأ من السيرفر: " + decodeURIComponent(q).slice(0, 400); }
-    else if (h.length > 3) { note = "الرابط رجع ببيانات لكن مفيش جلسة: " + decodeURIComponent(h).slice(0, 250); }
-    else if (q.length > 3) { note = "الرابط رجع ببيانات لكن مفيش جلسة: " + decodeURIComponent(q).slice(0, 250); }
-    showLogin(note);
+var phoneFull = "";
+document.getElementById("sendOtp").onclick = function () {
+  var p = (document.getElementById("phone").value || "").replace(/\D/g, "").replace(/^0+/, "");
+  if (p.length < 9) { err("e1", "اكتب رقم موبايل صح"); return; }
+  phoneFull = "+20" + p;
+  err("e1", "بيبعت الكود…", true);
+  sb.auth.signInWithOtp({ phone: phoneFull }).then(function (r) {
+    if (r.error) { err("e1", "مش قادر ابعت الكود دلوقتي — جرّب جوجل"); return; }
+    err("e1", "الكود اتبعت", true);
+    document.getElementById("step1").hidden = true;
+    document.getElementById("step2").hidden = false;
+    document.getElementById("code").focus();
   });
-}
-check(0);
+};
+
+document.getElementById("verify").onclick = function () {
+  var c = (document.getElementById("code").value || "").replace(/\D/g, "");
+  if (c.length < 4) { err("e2", "اكتب الكود اللي وصلك"); return; }
+  err("e2", "بنتأكد…", true);
+  sb.auth.verifyOtp({ phone: phoneFull, token: c, type: "sms" }).then(function (r) {
+    if (r.error) { err("e2", "الكود غلط أو انتهت مدته"); return; }
+    go();
+  });
+};
+
+document.getElementById("back1").onclick = function () {
+  document.getElementById("step2").hidden = true;
+  document.getElementById("step1").hidden = false;
+};
+
+document.getElementById("guest").onclick = go;
+
+sb.auth.getSession().then(function (r) {
+  if (r.data && r.data.session) go();
+});
 </script>
-</body>
-</html>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js").catch(function(){});});}</script>
+</body></html>
