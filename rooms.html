@@ -1620,12 +1620,28 @@ function drawGrid() {
   }
 }
 
+function micDisplay() {
+  var d = seats.slice(0, micCount);
+  while (d.length < micCount) d.push(undefined);
+  var others = [];
+  if (typeof PRES !== "undefined" && PRES && PRES.length) {
+    for (var i = 0; i < PRES.length; i++) {
+      if (PRES[i].uid === MY_PRES_KEY) continue;
+      others.push(PRES[i].n || "عضو");
+    }
+  }
+  var j = 0;
+  for (var k = 0; k < micCount && j < others.length; k++) { if (!d[k]) { d[k] = others[j]; j++; } }
+  return d;
+}
+
 function drawMics() {
+  var disp = micDisplay();
   var h = "", rows = Math.ceil(micCount / 4);
   for (var row = 0; row < rows; row++) {
     h += '<div class="microw">';
     for (var i = row * 4; i < Math.min(row * 4 + 4, micCount); i++) {
-      var who = seats[i];
+      var who = disp[i];
       h += '<div class="mic ' + (who ? "on" : "") + '"' + (who ? ' data-mwho="' + esc(who) + '"' : '') + '>' +
            '<div class="c">' + (who ? esc(who.charAt(0)) : "+") + '</div>' +
            '<div class="l">' + (who ? esc(who) : "مايك " + (i + 1)) + '</div>' +
@@ -1811,7 +1827,7 @@ function onlyPanel(id){
 function openRoom(id) {
   for (var i = 0; i < ROOMS.length; i++) if (ROOMS[i].id === id) current = ROOMS[i];
   if (!current) return;
-  seats = []; msgs = []; micCount = 4;
+  seats = ["أنت"]; msgs = []; micCount = 4;
   $("rtitle").textContent = current.name;
   $("rsub").textContent = current.people + " 🎧 · مجاني";
   $("listeners").textContent = current.people;
@@ -3551,12 +3567,13 @@ function admHTML(){
 }
 var TOPUPS = [], topupChan = null, OUSERS = [], TNAMES = {};
 /* ===== مين موجود في الغرفة فعلاً ===== */
-var presChan = null, PRES = [];
+var presChan = null, PRES = [], MY_PRES_KEY = null;
 function joinPresence(roomId) {
   if (!sb) return;
   leavePresence();
-  var me = (MY_PROFILE && MY_PROFILE.display_name) || "عضو";
-  presChan = sb.channel("presence:" + String(roomId), { config: { presence: { key: SB_UID || ("anon" + Math.random()) } } });
+  if (!MY_PRES_KEY) MY_PRES_KEY = String(SB_UID || "anon") + ":" + Math.random().toString(36).slice(2, 8);
+  var me = MY_AUTHOR_NAME();
+  presChan = sb.channel("presence:" + String(roomId), { config: { presence: { key: MY_PRES_KEY } } });
   presChan.on("presence", { event: "sync" }, function () {
     var st = {};
     try { st = presChan.presenceState() || {}; } catch (e) { st = {}; }
@@ -3567,6 +3584,7 @@ function joinPresence(roomId) {
     USERS = PRES.map(function (u) { return { n: u.n, b: "" }; });
     if ($("listeners")) $("listeners").textContent = PRES.length;
     if ($("rsub") && current) $("rsub").textContent = PRES.length + " 🎧 · مجاني";
+    try { if (typeof drawMics === "function") drawMics(); } catch (e) {}
     var sb2 = $("sheet2body");
     if (sb2 && sb2.innerHTML && sb2.innerHTML.indexOf("كل اللي في الغرفة") > -1) sb2.innerHTML = usersHTML();
   });
@@ -4756,7 +4774,8 @@ function newPost(body, imageUrl) {
 try { if (!sb && typeof supabase !== "undefined") sb = supabase.createClient(SB_URL, SB_KEY); } catch (e) { if (!sb) sb = null; }
 
 function rowToMsg(r) {
-  var m = { who: r.author_name || "عضو", text: r.body || "" };
+  var mine = !!(SB_UID && r.user_id && String(r.user_id) === String(SB_UID));
+  var m = { who: mine ? "أنت" : (r.author_name || "عضو"), text: r.body || "" };
   if (r.kind === "gif") m.gif = r.media_url;
   else if (r.kind === "img") m.img = r.media_url;
   else if (r.kind === "stk") m.stk = +r.media_url;
@@ -4764,8 +4783,15 @@ function rowToMsg(r) {
   return m;
 }
 
+function MY_AUTHOR_NAME() {
+  var n = (MY_PROFILE && MY_PROFILE.display_name) ? String(MY_PROFILE.display_name).trim() : "";
+  if (n) return n;
+  var id = String(SB_UID || "زائر");
+  return "عضو " + id.slice(0, 4);
+}
+
 function msgToRow(roomId, m) {
-  var row = { room_id: String(roomId), user_id: SB_UID, author_name: m.who || "", body: m.text || "", kind: "text" };
+  var row = { room_id: String(roomId), user_id: SB_UID, author_name: (m.who && m.who !== "أنت") ? m.who : MY_AUTHOR_NAME(), body: m.text || "", kind: "text" };
   if (m.gif) { row.kind = "gif"; row.media_url = m.gif; }
   else if (m.img) { row.kind = "img"; row.media_url = m.img; }
   else if (m.stk != null) { row.kind = "stk"; row.media_url = String(m.stk); }
@@ -4797,8 +4823,8 @@ function subscribeRoom(roomId) {
     { event: "INSERT", schema: "public", table: "room_messages", filter: "room_id=eq." + String(roomId) },
     function (p) {
       if (!current || current.id !== roomId) return;
+      if (SB_UID && p.new.user_id && String(p.new.user_id) === String(SB_UID)) return;
       var m = rowToMsg(p.new);
-      if (m.who === "أنت") return;
       msgs.push(m); drawChat();
     }).subscribe();
 }
