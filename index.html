@@ -137,7 +137,15 @@ document.getElementById("back1").onclick = function () {
   document.getElementById("step1").hidden = false;
 };
 
-document.getElementById("guest").onclick = go;
+document.getElementById("guest").onclick = function () {
+  err("e1", "", true);
+  if (sb && sb.auth && sb.auth.signInAnonymously) {
+    sb.auth.signInAnonymously().then(function (r) {
+      if (!r.error && r.data && r.data.session) { go(); return; }
+      go();
+    }).catch(function () { go(); });
+  } else { go(); }
+};
 
 sb.auth.getSession().then(function (r) {
   if (r.data && r.data.session) go();

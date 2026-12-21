@@ -965,6 +965,8 @@
   .mpitem{padding:9px 10px;font-size:13.5px;color:#3d3113;border-radius:10px;cursor:pointer}
   .mpitem:active{background:#f4ecda}
 </style>
+<style>/* hidden must always win over display:flex rules */
+[hidden]{display:none!important}</style>
 </head>
 <body>
 <div class="app">
@@ -3654,7 +3656,7 @@ $("setVis").onclick = function(){ vi = (vi+1) % VIS.length; $("visVal").textCont
 $("setDm").onclick = function(){ di = (di+1) % DM.length; $("dmVal").textContent = DM[di] + " ›"; };
 $("setFriendReq").onclick = function(){ fi = (fi+1) % FRQ.length; $("freqVal").textContent = FRQ[fi] + " ›"; };
 $("setLogin").onclick = function(){ $("settings").hidden = true; $("gate").hidden = false; };
-$("setLogout").onclick = function(){ $("settings").hidden = true; $("gate").hidden = false; };
+$("setLogout").onclick = function(){ try{ if(sb) sb.auth.signOut(); }catch(e){} location.href = "./index.html"; };
 
 /* owner-only controls: the owner panel never shows to a normal user */
 var IS_OWNER = true;
