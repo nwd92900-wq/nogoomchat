@@ -2466,6 +2466,7 @@ function start(session) {
   setTimeout(function () {
     try { if (typeof loadProfile === "function") loadProfile(); } catch (e) {}
     try { if (typeof loadPosts === "function") loadPosts(); } catch (e) {}
+    try { if (typeof watchTopups === "function" && IS_OWNER) watchTopups(); } catch (e) {}
   }, 0);
 }
 
@@ -3537,7 +3538,16 @@ function admHTML(){
   }
   return h;
 }
-var TOPUPS = [];
+var TOPUPS = [], topupChan = null;
+function watchTopups() {
+  if (!sb || !IS_OWNER || topupChan) return;
+  topupChan = sb.channel("topups").on("postgres_changes",
+    { event: "INSERT", schema: "public", table: "topup_requests" },
+    function () {
+      toast("طلب شحن جديد — افتح لوحة التحكم ← الموافقات");
+      loadTopups(true);
+    }).subscribe();
+}
 function loadTopups(redraw){
   if (!sb || !IS_OWNER) return;
   sb.from("topup_requests").select("id,user_id,amount_coins,amount_money,method,sender_number,status,created_at")
