@@ -3062,7 +3062,15 @@ function drawTiers(){
   for (var k = 0; k < els.length; k++) els[k].onclick = function(){ picked = +this.getAttribute("data-c"); drawTiers(); };
 }
 $("payNow").onclick = function(){
-  toast("طلب شحن " + fmt(picked) + " عملة — مستني موافقة المالك");
+  if (!sb || !SB_UID) { toast("لازم تدخل الأول"); return; }
+  var tier = null;
+  for (var ti = 0; ti < TIERS.length; ti++) if (TIERS[ti].c === picked) tier = TIERS[ti];
+  var money = tier ? tier.p : Math.round(picked / 50);
+  sb.from("topup_requests").insert({ user_id: SB_UID, amount_coins: picked, amount_money: money, method: "wallet" })
+    .then(function (r) {
+      if (r.error) { toast("مش قادر أبعت الطلب: " + r.error.message); return; }
+      toast("تم إرسال طلب شحن " + fmt(picked) + " عملة — مستني موافقة المالك");
+    });
 };
 function openTopup(){
   $("home").hidden = true; $("room").hidden = true; $("store").hidden = true;
@@ -3389,12 +3397,13 @@ function admHTML(){
     }
   }
   if (admTab === "appr") {
-    if (!APPR.length) h = '<div class="acard">مفيش طلبات مستنية</div>';
-    for (var a = 0; a < APPR.length; a++) {
-      h += '<div class="acard"><div class="arow"><div class="uav">' + APPR[a].n.charAt(0) + '</div>' +
-           '<div class="an">' + APPR[a].n + '<div class="asub">' + APPR[a].t + ' · ' + APPR[a].s + '</div></div>' +
-           '<button class="ano" data-no="' + a + '">رفض</button>' +
-           '<button class="aok" data-ok="' + a + '">موافقة</button></div></div>';
+    if (!TOPUPS.length) h = '<div class="acard">مفيش طلبات شحن مستنية</div>';
+    for (var a = 0; a < TOPUPS.length; a++) {
+      var T = TOPUPS[a];
+      h += '<div class="acard"><div class="arow"><div class="uav">' + String(T.sender_number || T.method || "؟").charAt(0) + '</div>' +
+           '<div class="an">' + fmt(T.amount_coins) + ' عملة<div class="asub">' + fmt(T.amount_money) + ' جنيه · ' + (T.method || "") + (T.sender_number ? ' · ' + T.sender_number : '') + '</div></div>' +
+           '<button class="ano" data-no="' + T.id + '">رفض</button>' +
+           '<button class="aok" data-ok="' + T.id + '">موافقة</button></div></div>';
     }
   }
   if (admTab === "bans") {
@@ -3504,6 +3513,18 @@ function admHTML(){
   }
   return h;
 }
+var TOPUPS = [];
+function loadTopups(redraw){
+  if (!sb || !IS_OWNER) return;
+  sb.from("topup_requests").select("id,user_id,amount_coins,amount_money,method,sender_number,status,created_at")
+    .eq("status", "pending").order("created_at", { ascending: true })
+    .then(function (r) {
+      if (r.error || !r.data) return;
+      TOPUPS = r.data;
+      if (redraw && admTab === "appr") drawAdm();
+    });
+}
+
 function drawAdm(){
   $("admbody").innerHTML = admHTML();
   var ts = $("admtabs").querySelectorAll(".admtab");
@@ -3511,6 +3532,7 @@ function drawAdm(){
     ts[i].className = "admtab" + (ts[i].getAttribute("data-a") === admTab ? " on" : "");
     ts[i].onclick = function(){ admTab = this.getAttribute("data-a"); drawAdm(); };
   }
+  if (admTab === "appr") loadTopups(false);
   if (admTab === "fraud") drawFraud();
   if (admTab === "rimg") {
     var rbs = $("admbody").querySelectorAll("[data-rimg]");
@@ -3557,11 +3579,23 @@ function drawAdm(){
   };
   var oks = $("admbody").querySelectorAll("[data-ok]");
   for (var o = 0; o < oks.length; o++) oks[o].onclick = function(){
-    APPR.splice(+this.getAttribute("data-ok"), 1); drawAdm(); toast("اتوافق عليه");
+    var okId = this.getAttribute("data-ok");
+    if (!sb) return;
+    sb.rpc("approve_topup", { p_request_id: okId }).then(function (r) {
+      if (r.error) { toast("مش قادر أوافق: " + r.error.message); return; }
+      toast("اتوافق — والعملات اتضافت لرصيده");
+      loadTopups(true);
+    });
   };
   var nos = $("admbody").querySelectorAll("[data-no]");
   for (var n2 = 0; n2 < nos.length; n2++) nos[n2].onclick = function(){
-    APPR.splice(+this.getAttribute("data-no"), 1); drawAdm(); toast("اترفض");
+    var noId = this.getAttribute("data-no");
+    if (!sb) return;
+    sb.from("topup_requests").update({ status: "rejected" }).eq("id", noId).then(function (r) {
+      if (r.error) { toast("مش قادر أرفض: " + r.error.message); return; }
+      toast("اترفض");
+      loadTopups(true);
+    });
   };
   var pb = $("admbody").querySelectorAll("[data-pct]");
   for (var pi = 0; pi < pb.length; pi++) pb[pi].onclick = function () {
