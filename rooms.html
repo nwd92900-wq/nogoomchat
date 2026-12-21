@@ -4115,6 +4115,12 @@ var G3 = { id: null, stake: 500, status: "idle", opener: null, players: [], pot:
 
 function g3roomId() { return current ? String(current.id) : null; }
 
+function g3err(msg, fallback) {
+  var em = String(msg || "").toLowerCase();
+  if (em.indexOf("رصيد") > -1 || em.indexOf("coin") > -1 || em.indexOf("balance") > -1) return "رصيدك مش كفاية — اشحن الأول";
+  return fallback + ": " + msg;
+}
+
 function g3stop() {
   if (G3.timer) { clearTimeout(G3.timer); G3.timer = null; }
   G3.driving = false;
@@ -4137,12 +4143,13 @@ function g3init(stake) {
   $("g3Body").innerHTML = '<div class="g3st">بندور على لعبة مفتوحة…</div>';
   $("g3Foot").innerHTML = '';
   try { $("g3").scrollIntoView({ block: "nearest" }); } catch (e) {}
+  g3watch();
   sb.from("card_games").select("id,opener_id,stake,pot,status,winner_id")
     .eq("room_id", rid).in("status", ["open", "running"])
     .order("created_at", { ascending: false }).limit(1)
     .then(function (r) {
       if (r.error) { toast("مش قادر أقرأ اللعبة: " + r.error.message); return; }
-      if (r.data && r.data.length) { G3.id = r.data[0].id; g3watch(); g3load(); }
+      if (r.data && r.data.length) { G3.id = r.data[0].id; g3load(); }
       else g3create();
     });
 }
@@ -4150,21 +4157,31 @@ function g3init(stake) {
 function g3create() {
   var rid = g3roomId();
   sb.rpc("create_card_game", { p_room_id: rid, p_stake: G3.stake }).then(function (r) {
-    if (r.error) {
-      var em = String(r.error.message || "");
-      toast(em.indexOf("رصيد") > -1 ? "رصيدك مش كفاية — اشحن الأول" : "مش قادر أبدأ اللعبة: " + em);
-      return;
-    }
+    if (r.error) { toast(g3err(r.error.message, "مش قادر أبدأ اللعبة")); return; }
     G3.id = r.data;
-    g3watch(); g3load();
+    g3load();
   });
 }
 
 function g3watch() {
-  if (!sb || !G3.id || G3.chan) return;
-  G3.chan = sb.channel("game:" + G3.id)
-    .on("postgres_changes", { event: "*", schema: "public", table: "card_games", filter: "id=eq." + G3.id }, function () { g3load(); })
-    .on("postgres_changes", { event: "*", schema: "public", table: "card_game_players", filter: "game_id=eq." + G3.id }, function () { g3load(); })
+  if (!sb) return;
+  if (G3.chan) { try { sb.removeChannel(G3.chan); } catch (e) {} G3.chan = null; }
+  G3.chan = sb.channel("games:" + String(SB_UID || "x") + ":" + Date.now())
+    .on("postgres_changes", { event: "*", schema: "public", table: "card_games" }, function (p) {
+      var g = p.new || {};
+      if (!g.id) return;
+      if (String(g.room_id) !== String(g3roomId())) return;
+      if (G3.id && String(g.id) === String(G3.id)) { g3load(); return; }
+      var el = $("g3");
+      if (!G3.id && el && el.classList.contains("on") && (g.status === "open" || g.status === "running")) {
+        G3.id = g.id; g3load();
+      }
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "card_game_players" }, function (p) {
+      var r = p.new || p.old || {};
+      if (!G3.id || String(r.game_id) !== String(G3.id)) return;
+      g3load();
+    })
     .subscribe();
 }
 
@@ -4212,7 +4229,16 @@ function g3render() {
     h += '</div>';
     $("g3Body").innerHTML = h;
     if (isOpener) {
-      $("g3Foot").innerHTML = '<button class="g3btn" id="g3Start"' + (G3.players.length < 2 ? ' style="opacity:.45"' : '') + '>ابدأ الدور</button>';
+      $("g3Foot").innerHTML = '<button class="g3btn" id="g3Start"' + (G3.players.length < 2 ? ' style="opacity:.45"' : '') + '>ابدأ الدور</button>' +
+        '<button class="g3btn ghost" id="g3Cancel" style="margin-top:8px">إلغاء اللعبة واسترجاع الفلوس</button>';
+      var bcx = $("g3Cancel");
+      if (bcx) bcx.onclick = function () {
+        if (!confirm("تلغي اللعبة وترجعلك فلوسك؟")) return;
+        sb.rpc("cancel_card_game", { p_game_id: G3.id }).then(function (r) {
+          if (r.error) { toast("مش قادر ألغي: " + r.error.message); return; }
+          toast("اللعبة اتلغت"); g3close();
+        });
+      };
       var bs = $("g3Start");
       if (bs) bs.onclick = function () {
         if (G3.players.length < 2) { toast("محتاج لاعبين اتنين على الأقل"); return; }
@@ -4258,11 +4284,7 @@ function g3join() {
   if (!G3.id) return;
   toast("بننضم…");
   sb.rpc("join_card_game", { p_game_id: G3.id }).then(function (r) {
-    if (r.error) {
-      var em = String(r.error.message || "");
-      toast(em.indexOf("رصيد") > -1 ? "رصيدك مش كفاية — اشحن الأول" : "مش قادر أنضم: " + em);
-      return;
-    }
+    if (r.error) { toast(g3err(r.error.message, "مش قادر أنضم")); return; }
     g3load();
   });
 }
@@ -4299,7 +4321,8 @@ function g3win() {
         '<svg class="crown" viewBox="0 0 24 24" fill="#ffd76a"><path d="M3 8l4 3 5-6 5 6 4-3-2 10H5z"/></svg>' +
       '</div>' +
       '<div class="winnm">' + (mine ? "أنت كسبت!" : esc(wname) + " كسب") + '</div>' +
-      '<div class="winamt">الجائزة <b style="color:#ffd76a">' + fmt(G3.pot || 0) + '</b> عملة</div>' +
+      '<div class="winamt">خد <b style="color:#ffd76a">' + fmt(Math.floor((G3.pot || 0) * 0.9)) + '</b> عملة</div>' +
+      '<div class="winamt" style="font-size:11.5px;opacity:.7">الجائزة ' + fmt(G3.pot || 0) + ' — التطبيق بياخد 10%</div>' +
     '</div>';
   $("g3Foot").innerHTML =
     '<button class="g3btn" id="g3Again">دور تاني</button>' +
