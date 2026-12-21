@@ -1184,7 +1184,7 @@
       <div class="setrow" id="setBfView"><span>مين يشوف المقرّبين</span><span id="bfVal">الكل ›</span></div>
       <div class="setrow" id="setFriendReq"><span>طلبات الصداقة</span><span id="freqVal">مفتوحة ›</span></div>
       <div class="sect">الحساب</div>
-      <div class="setrow"><span>الحساب المتصل</span><span style="color:#8a8a92">nwd92900@gmail.com</span></div>
+      <div class="setrow"><span>الحساب المتصل</span><span id="connAcct" style="color:#8a8a92">—</span></div>
       <div class="setrow" id="setLogin"><span>تسجيل الدخول بحساب جوجل</span><span>›</span></div>
       <div class="setrow" id="setLogout"><span style="color:#c0392b">تسجيل الخروج</span><span>›</span></div>
     </div>
@@ -1837,6 +1837,8 @@ function goHome() {
 }
 
 $("back").onclick = goHome;
+if ($("buy")) $("buy").onclick = function(){ toast("الغرف الخاصة — جاي في التحديث الجاي"); };
+if ($("lb"))  $("lb").onclick  = function(){ onlyPanel("lbpage"); drawLb(); window.scrollTo(0,0); };
 $("addmics").onclick = function () { if (micCount < 16) { micCount += 4; drawMics(); } };
 $("gifBtn").onclick = function () { stickerSheet(); };
 $("sendBtn").onclick = function () {
@@ -1845,7 +1847,14 @@ $("sendBtn").onclick = function () {
   sendText(v);
   $("txt").value = ""; drawChat();
 };
-$("txt").addEventListener("keydown", function (e) { if (e.key === "Enter") $("sendBtn").click(); });
+$("txt").addEventListener("keydown", function (e) {
+  if (e.key === "Enter" || e.key === "Go" || e.keyCode === 13 || e.which === 13) {
+    e.preventDefault(); $("sendBtn").click();
+  }
+});
+$("txt").addEventListener("beforeinput", function (e) {
+  if (e.inputType === "insertLineBreak") { e.preventDefault(); $("sendBtn").click(); }
+});
 
 var chips = $("chips").querySelectorAll(".chip");
 for (var c = 0; c < chips.length; c++) {
@@ -2446,6 +2455,7 @@ function start(session) {
   $("mename").textContent = email ? email.split("@")[0] : "أهلاً";
   $("av").textContent = (email.charAt(0) || "ن").toUpperCase();
   isOwner = OWNERS.indexOf(email) > -1;
+  if ($("connAcct")) $("connAcct").textContent = email || "زائر";
   IS_OWNER = isOwner;
   if (typeof applyOwnerGate === "function") applyOwnerGate();
   $("gate").hidden = true; $("home").hidden = false;
