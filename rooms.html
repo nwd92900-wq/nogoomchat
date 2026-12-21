@@ -3580,12 +3580,15 @@ function leavePresence() {
   presChan = null;
 }
 
-function loadUsers() {
+var USERS_LOADED = false;
+function loadUsers(force) {
   if (!sb || !IS_OWNER) return;
+  if (USERS_LOADED && !force) return;
   sb.from("profiles").select("id,display_name").limit(200).then(function (r) {
     if (r.error || !r.data) return;
     OUSERS = r.data;
-    if (admTab === "appr" && $("admin") && !$("admin").hidden) drawAdm();
+    USERS_LOADED = true;
+    if (force && admTab === "appr" && $("admin") && !$("admin").hidden) drawAdm();
   });
 }
 function watchTopups() {
@@ -3622,7 +3625,7 @@ function drawAdm(){
     ts[i].className = "admtab" + (ts[i].getAttribute("data-a") === admTab ? " on" : "");
     ts[i].onclick = function(){ admTab = this.getAttribute("data-a"); drawAdm(); };
   }
-  if (admTab === "appr") { loadTopups(false); loadUsers(); }
+  if (admTab === "appr") { loadTopups(false); loadUsers(false); }
   if (admTab === "fraud") drawFraud();
   if (admTab === "rimg") {
     var rbs = $("admbody").querySelectorAll("[data-rimg]");
