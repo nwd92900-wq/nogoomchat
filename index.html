@@ -101,6 +101,17 @@ input:focus{border-color:var(--gold2);box-shadow:0 0 0 3px rgba(240,195,62,.22)}
 var sb = supabase.createClient("https://ntqylwbhombmcjavlvtw.supabase.co", "sb_publishable_c7Ie9NXI61xMX2NGygBcIQ_uxG7UwjU");
 var NEXT = "./rooms.html";
 function go() { location.href = NEXT; }
+var __authErr = (function () {
+  var raw = location.hash + location.search;
+  var m = /[#&?](error_description|error)=([^&]*)/.exec(raw);
+  if (!m) return false;
+  var msg = m[2];
+  try { msg = decodeURIComponent(msg.replace(/\+/g, " ")); } catch (e) {}
+  if (m[1] === "error") { msg = "الدخول مش مكتمل: " + msg; }
+  setTimeout(function () { err("e1", msg); }, 0);
+  try { history.replaceState(null, "", location.pathname); } catch (e) {}
+  return true;
+})();
 function err(id, m, ok) { var e = document.getElementById(id); e.textContent = m || ""; e.className = "err" + (ok ? " ok" : ""); }
 
 document.getElementById("gbtn").onclick = function () {
@@ -148,7 +159,7 @@ document.getElementById("guest").onclick = function () {
 };
 
 sb.auth.getSession().then(function (r) {
-  if (r.data && r.data.session) go();
+  if (!__authErr && r.data && r.data.session) go();
 });
 </script>
 <script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js").catch(function(){});});}</script>

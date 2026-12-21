@@ -1458,6 +1458,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+if (/[#&?](error|error_description)=/.test(location.hash + location.search)) {
+  location.replace("./index.html" + location.hash);
+}
 var SB_URL = "https://ntqylwbhombmcjavlvtw.supabase.co";
 var SB_KEY = "sb_publishable_c7Ie9NXI61xMX2NGygBcIQ_uxG7UwjU";
 var sb = supabase.createClient(SB_URL, SB_KEY, {
