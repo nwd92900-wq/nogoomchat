@@ -2443,6 +2443,8 @@ function start(session) {
   $("mename").textContent = email ? email.split("@")[0] : "أهلاً";
   $("av").textContent = (email.charAt(0) || "ن").toUpperCase();
   isOwner = OWNERS.indexOf(email) > -1;
+  IS_OWNER = isOwner;
+  if (typeof applyOwnerGate === "function") applyOwnerGate();
   $("gate").hidden = true; $("home").hidden = false;
   drawGrid();
 }
@@ -3637,6 +3639,7 @@ function drawAdm(){
   };
 }
 function openAdmin(){
+  if (!IS_OWNER) { toast("الصفحة دي للمالك بس"); return; }
   $("home").hidden = true; $("room").hidden = true; $("store").hidden = true;
   $("forum").hidden = true; $("me").hidden = true; $("soon").hidden = true; $("topup").hidden = true;
   onlyPanel("admin"); drawAdm(); window.scrollTo(0, 0);
@@ -3667,7 +3670,7 @@ $("setLogin").onclick = function(){ $("settings").hidden = true; $("gate").hidde
 $("setLogout").onclick = function(){ try{ if(sb) sb.auth.signOut(); }catch(e){} location.href = "./index.html"; };
 
 /* owner-only controls: the owner panel never shows to a normal user */
-var IS_OWNER = true;
+var IS_OWNER = false;
 function applyOwnerGate(){
   var els = document.querySelectorAll(".owneronly");
   for (var i = 0; i < els.length; i++) els[i].hidden = !IS_OWNER;
