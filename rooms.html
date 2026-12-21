@@ -3566,6 +3566,7 @@ function joinPresence(roomId) {
     });
     USERS = PRES.map(function (u) { return { n: u.n, b: "" }; });
     if ($("listeners")) $("listeners").textContent = PRES.length;
+    if ($("rsub") && current) $("rsub").textContent = PRES.length + " 🎧 · مجاني";
     var sb2 = $("sheet2body");
     if (sb2 && sb2.innerHTML && sb2.innerHTML.indexOf("كل اللي في الغرفة") > -1) sb2.innerHTML = usersHTML();
   });
