@@ -3091,7 +3091,7 @@ $("payNow").onclick = function(){
   var tier = null;
   for (var ti = 0; ti < TIERS.length; ti++) if (TIERS[ti].c === picked) tier = TIERS[ti];
   var money = tier ? tier.p : Math.round(picked / 50);
-  sb.from("topup_requests").insert({ user_id: SB_UID, amount_coins: picked, amount_money: money, method: "wallet" })
+  sb.from("topup_requests").insert({ user_id: SB_UID, amount_coins: picked, amount_money: money, method: (typeof PAYM !== "undefined" ? PAYM : "wallet") })
     .then(function (r) {
       if (r.error) { toast("مش قادر أبعت الطلب: " + r.error.message); return; }
       toast("تم إرسال طلب شحن " + fmt(picked) + " عملة — مستني موافقة المالك");
@@ -3967,7 +3967,6 @@ $("pms").onclick = function(e){
   var els = $("pms").querySelectorAll(".pm");
   for (var i = 0; i < els.length; i++) els[i].className = "pm" + (els[i].dataset.pm === PAYM ? " on" : "");
 };
-$("payNow").onclick = function(){ toast("طلب شحن " + fmt(picked) + " عملة من " + PAYM + " — مستني موافقة المالك"); };
 $("wCharge").onclick = openTopup;
 $("wHist").onclick = function(){
   openS2Raw("سجل الشحن",
