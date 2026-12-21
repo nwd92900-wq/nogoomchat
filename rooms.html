@@ -1796,6 +1796,14 @@ $("txt").addEventListener("input", function () {
 });
 
 
+var ALL_PANELS = ["home","room","soon","store","forum","me","topup","admin","lbpage","settings","wallet","missions","invite","notif","legal"];
+function onlyPanel(id){
+  for (var i = 0; i < ALL_PANELS.length; i++) {
+    var el = $(ALL_PANELS[i]);
+    if (el) el.hidden = (ALL_PANELS[i] !== id);
+  }
+}
+
 function openRoom(id) {
   for (var i = 0; i < ROOMS.length; i++) if (ROOMS[i].id === id) current = ROOMS[i];
   if (!current) return;
@@ -2155,7 +2163,7 @@ function openNotif() {
   $("home").hidden = true; $("room").hidden = true; $("store").hidden = true;
   $("forum").hidden = true; $("me").hidden = true; $("soon").hidden = true;
   $("topup").hidden = true; $("admin").hidden = true; $("lbpage").hidden = true;
-  $("notif").hidden = false; drawNotif(); window.scrollTo(0, 0);
+  onlyPanel("notif"); drawNotif(); window.scrollTo(0, 0);
 }
 $("bell").onclick = openNotif;
 $("notifBack").onclick = function () {
@@ -3043,7 +3051,7 @@ $("payNow").onclick = function(){
 function openTopup(){
   $("home").hidden = true; $("room").hidden = true; $("store").hidden = true;
   $("forum").hidden = true; $("me").hidden = true; $("soon").hidden = true;
-  $("topup").hidden = false; drawTiers(); window.scrollTo(0, 0);
+  onlyPanel("topup"); drawTiers(); window.scrollTo(0, 0);
 }
 
 /* ============ admin ============ */
@@ -3631,7 +3639,7 @@ function drawAdm(){
 function openAdmin(){
   $("home").hidden = true; $("room").hidden = true; $("store").hidden = true;
   $("forum").hidden = true; $("me").hidden = true; $("soon").hidden = true; $("topup").hidden = true;
-  $("admin").hidden = false; drawAdm(); window.scrollTo(0, 0);
+  onlyPanel("admin"); drawAdm(); window.scrollTo(0, 0);
 }
 drawTiers();
 
@@ -3644,7 +3652,7 @@ $("goTopup").onclick = openTopup;
 function openSettings(){
   $("home").hidden = true; $("room").hidden = true; $("store").hidden = true;
   $("forum").hidden = true; $("me").hidden = true; $("soon").hidden = true; $("topup").hidden = true;
-  $("settings").hidden = false; window.scrollTo(0, 0);
+  onlyPanel("settings"); window.scrollTo(0, 0);
 }
 
 /* privacy + account */
