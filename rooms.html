@@ -4115,6 +4115,12 @@ var G3 = { id: null, stake: 500, status: "idle", opener: null, players: [], pot:
 
 function g3roomId() { return current ? String(current.id) : null; }
 
+function presUidByName(n) {
+  if (typeof PRES === "undefined" || !PRES) return null;
+  for (var i = 0; i < PRES.length; i++) if (PRES[i].n === n && PRES[i].auid) return PRES[i].auid;
+  return null;
+}
+
 function g3err(msg, fallback) {
   var em = String(msg || "").toLowerCase();
   if (em.indexOf("رصيد") > -1 || em.indexOf("coin") > -1 || em.indexOf("balance") > -1) return "رصيدك مش كفاية — اشحن الأول";
@@ -4611,11 +4617,24 @@ function coinsSheet(name) {
   var ps = $("sheet2body").querySelectorAll("[data-a]");
   for (var j = 0; j < ps.length; j++) ps[j].onclick = function () {
     var v = +this.getAttribute("data-a");
-    if (COINS < v) { toast("رصيدك مش كفاية"); return; }
-    COINS -= v; setCoins();
-    LOG.unshift({ t: "عملات لـ " + name, v: "-" + fmt(v), time: "دلوقتي" });
-    msgs.push({ who: "أنت", text: "بعت " + fmt(v) + " عملة لـ " + name });
-    closeS2(); drawChat(); toast("اتبعت " + fmt(v * 0.9) + " عملة لـ " + name);
+    if (!sb || !SB_UID) { toast("سجّل دخول الأول"); return; }
+    var toId = presUidByName(name);
+    if (!toId) { toast("لازم يكون في الغرفة عشان تبعتله"); return; }
+    toast("بيبعت…");
+    sb.rpc("transfer_coins", { p_to: toId, p_amount: v }).then(function (r) {
+      if (r.error) {
+        var em = String(r.error.message || "");
+        toast(em.indexOf("رصيد") > -1 ? "رصيدك مش كفاية — اشحن الأول" : ("مش قادر أبعت: " + em));
+        return;
+      }
+      var j2 = r.data || {};
+      if (typeof j2.balance === "number") { COINS = j2.balance; setCoins(); }
+      LOG.unshift({ t: "عملات لـ " + name, v: "-" + fmt(v), time: "دلوقتي" });
+      var o = { who: "أنت", text: "بعت " + fmt(v) + " عملة لـ " + name };
+      msgs.push(o); if (current) saveMsg(current.id, o);
+      closeS2(); drawChat();
+      toast("اتبعت " + fmt(j2.received || Math.floor(v * 0.9)) + " عملة لـ " + name);
+    });
   };
 }
 var IS_MOD = false;
