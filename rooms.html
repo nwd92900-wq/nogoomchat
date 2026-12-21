@@ -1822,11 +1822,13 @@ function openRoom(id) {
   joinVoice(current.id);
   loadMessages(current.id);
   subscribeRoom(current.id);
+  try { if (typeof joinPresence === "function") joinPresence(current.id); } catch (e) {}
 }
 
 function goHome() {
   current = null;
   leaveVoice(true);
+  try { if (typeof leavePresence === "function") leavePresence(); } catch (e) {}
   var hide = ["room","soon","store","forum","me","topup","admin","lbpage","settings","wallet","missions","invite","notif"];
   for (var i = 0; i < hide.length; i++) if ($(hide[i])) $(hide[i]).hidden = true;
   $("home").hidden = false;
@@ -3548,6 +3550,35 @@ function admHTML(){
   return h;
 }
 var TOPUPS = [], topupChan = null, OUSERS = [], TNAMES = {};
+/* ===== مين موجود في الغرفة فعلاً ===== */
+var presChan = null, PRES = [];
+function joinPresence(roomId) {
+  if (!sb) return;
+  leavePresence();
+  var me = (MY_PROFILE && MY_PROFILE.display_name) || "عضو";
+  presChan = sb.channel("presence:" + String(roomId), { config: { presence: { key: SB_UID || ("anon" + Math.random()) } } });
+  presChan.on("presence", { event: "sync" }, function () {
+    var st = {};
+    try { st = presChan.presenceState() || {}; } catch (e) { st = {}; }
+    PRES = [];
+    Object.keys(st).forEach(function (k) {
+      (st[k] || []).forEach(function (pp) { PRES.push({ n: (pp && pp.name) || "عضو", uid: k }); });
+    });
+    USERS = PRES.map(function (u) { return { n: u.n, b: "" }; });
+    if ($("listeners")) $("listeners").textContent = PRES.length;
+    var sb2 = $("sheet2body");
+    if (sb2 && sb2.innerHTML && sb2.innerHTML.indexOf("كل اللي في الغرفة") > -1) sb2.innerHTML = usersHTML();
+  });
+  presChan.subscribe(function (status) {
+    if (status === "SUBSCRIBED") { try { presChan.track({ name: me, at: Date.now() }); } catch (e) {} }
+  });
+}
+function leavePresence() {
+  if (!presChan) return;
+  try { presChan.untrack(); sb.removeChannel(presChan); } catch (e) {}
+  presChan = null;
+}
+
 function loadUsers() {
   if (!sb || !IS_OWNER) return;
   sb.from("profiles").select("id,display_name").limit(200).then(function (r) {
