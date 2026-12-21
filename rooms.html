@@ -1469,9 +1469,10 @@ var sb = supabase.createClient(SB_URL, SB_KEY, {
 
 var NAMES = ["اوربا","المانيا","المغرب","تركيا","فلسطين","الجزائر","مصر","السعودية","العراق","تونس","لبنان","سوريا"];
 var HUES = ["#d9f6ee","#dff3ff","#ffe9e1","#e8e3ff","#fff3d6","#e6f7dd"];
-var OFFICIAL = { id: "r0", name: "فارس مصر", hue: "linear-gradient(150deg,#f7d271,#e0a51f)", people: 14, trend: true, official: true };
+var ROOM_IDS = ["00000000-0000-4000-8000-000000000000","00000000-0000-4000-8000-000000000001","00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003","00000000-0000-4000-8000-000000000004","00000000-0000-4000-8000-000000000005","00000000-0000-4000-8000-000000000006","00000000-0000-4000-8000-000000000007","00000000-0000-4000-8000-000000000008","00000000-0000-4000-8000-000000000009","00000000-0000-4000-8000-00000000000a","00000000-0000-4000-8000-00000000000b","00000000-0000-4000-8000-00000000000c"];
+var OFFICIAL = { id: ROOM_IDS[0], name: "فارس مصر", hue: "linear-gradient(150deg,#f7d271,#e0a51f)", people: 14, trend: true, official: true };
 var ROOMS = NAMES.map(function (n, i) {
-  return { id: "r" + (i + 1), name: n, hue: HUES[i % HUES.length], people: (i < 5 ? 1 : 0), trend: i < 3 };
+  return { id: ROOM_IDS[i + 1], name: n, hue: HUES[i % HUES.length], people: (i < 5 ? 1 : 0), trend: i < 3 };
 });
 ROOMS.unshift(OFFICIAL);
 
@@ -2461,6 +2462,8 @@ function start(session) {
   if (typeof applyOwnerGate === "function") applyOwnerGate();
   $("gate").hidden = true; $("home").hidden = false;
   drawGrid();
+  loadProfile();
+  loadPosts();
 }
 
 sb.auth.getSession().then(function (res) {
@@ -2911,7 +2914,8 @@ function feedHTML(){
       '<div><div class="pname">' + p.n + '</div><div class="ptime">' + p.time + '</div></div>' +
       (p.lock ? '<div class="plock">' + LOCK[p.lock] + '</div>' : '') + '</div>' +
       '<div class="ptext">' + p.t + '</div>' +
-      (p.media ? '<div class="pmedia ' + (p.media.indexOf("فيديو") > -1 ? "vid" : "") + '">' + p.media + '</div>' : "") +
+      (p.img ? '<img src="' + p.img + '" alt="" style="width:100%;border-radius:14px;margin:8px 0;display:block">' :
+        (p.media ? '<div class="pmedia ' + (p.media.indexOf("فيديو") > -1 ? "vid" : "") + '">' + p.media + '</div>' : "")) +
       '<div class="pacts"><div class="' + (p.liked ? "liked" : "") + '" data-like="' + i + '">♥ ' + p.like + '</div>' +
       '<div data-cmt="' + i + '">💬 ' + p.cmts.length + '</div>' +
       '<div data-lock="' + i + '">🔒 ' + LOCK[p.lock] + '</div></div>' +
@@ -2943,17 +2947,23 @@ function drawFeed(){
   };
 }
 $("postTxt").addEventListener("keydown", function(e){
-  if (e.key === "Enter" && this.value.trim()) {
-    POSTS.unshift({ n:"نجاح", t:this.value.trim(), time:"الآن", like:0, liked:false, media:"", lock:0, cmts:[] });
-    this.value = ""; drawFeed(); toast("نشرت البوست");
+  if ((e.key === "Enter" || e.keyCode === 13) && this.value.trim()) {
+    e.preventDefault();
+    var t = this.value.trim(); this.value = "";
+    newPost(t, null);
   }
 });
 var cbs = document.querySelectorAll(".cbtn");
 for (var ci = 0; ci < cbs.length; ci++) cbs[ci].onclick = function(){
   var m = this.getAttribute("data-m");
   if (!m) { $("postTxt").focus(); return; }
-  POSTS.unshift({ n:"نجاح", t:"بوست جديد", time:"الآن", like:0, liked:false, media:m === "صورة" ? "صورة" : "فيديو · 0:00", lock:0, cmts:[] });
-  drawFeed(); toast("هنشر " + m);
+  if (m === "صورة") {
+    pickImage(function (f) {
+      uploadImage(f, function (url) { newPost(($("postTxt").value || "").trim(), url); $("postTxt").value = ""; });
+    });
+    return;
+  }
+  toast("الفيديو لسه مش مدعوم — جرب صورة");
 };
 
 /* ============ profile ============ */
@@ -2974,7 +2984,18 @@ $("setName").onclick = function(){
     };
   }, 40);
 };
-$("setPhoto").onclick = function(){ $("coverFile").click(); toast("اختار صورة من جهازك"); };
+$("setPhoto").onclick = function(){
+  pickImage(function (f) {
+    uploadImage(f, function (url) {
+      if (!sb || !SB_UID) return;
+      sb.from("profiles").update({ avatar_url: url }).eq("id", SB_UID).then(function (r) {
+        if (r.error) { toast("مش قادر أحفظ الصورة: " + r.error.message); return; }
+        toast("صورة البروفايل اتغيرت");
+        loadProfile();
+      });
+    });
+  });
+};
 $("setStatus").onclick = function(){
   openS2("الحالة", ["أعزب", "مرتبط", "متزوج", "مطلق"].map(function(s){
     return { label: s, icon: "", fn: function(){ $("statVal").textContent = s + " ›"; $("pStat").textContent = s; toast("الحالة: " + s); } };
@@ -4565,6 +4586,88 @@ if ($("wVisitors")) $("wVisitors").onclick = visitorsSheet;
 var SB_URL = "https://ntqylwbhombmcjavlvtw.supabase.co";
 var SB_KEY = "sb_publishable_c7Ie9NXI61xMX2NGygBcIQ_uxG7UwjU";
 var sb = null, sbRoom = null, SB_UID = null;
+
+/* ===== رفع الصور — دالة واحدة لكل التطبيق ===== */
+function uploadImage(file, cb) {
+  if (!sb || !SB_UID) { toast("لازم تدخل الأول"); return; }
+  if (!file) return;
+  var nm = (file.name || "img.jpg");
+  var ext = nm.indexOf(".") > -1 ? nm.split(".").pop().toLowerCase() : "jpg";
+  if (["jpg","jpeg","png","webp","gif"].indexOf(ext) === -1) ext = "jpg";
+  var path = SB_UID + "/" + Date.now() + "." + ext;
+  toast("برفع الصورة…");
+  sb.storage.from("posts").upload(path, file, { upsert: true, cacheControl: "3600" }).then(function (r) {
+    if (r.error) { toast("مش قادر أرفع الصورة: " + r.error.message); return; }
+    var pub = sb.storage.from("posts").getPublicUrl(path);
+    if (!pub || !pub.data) { toast("مش قادر أجيب لينك الصورة"); return; }
+    cb(pub.data.publicUrl);
+  });
+}
+
+function pickImage(cb) {
+  var inp = document.createElement("input");
+  inp.type = "file"; inp.accept = "image/*";
+  inp.onchange = function () {
+    var f = inp.files && inp.files[0];
+    if (f) cb(f);
+  };
+  inp.click();
+}
+
+/* ===== البروفايل الحقيقي ===== */
+var MY_PROFILE = null;
+function loadProfile() {
+  if (!sb || !SB_UID) return;
+  sb.from("profiles").select("display_name,avatar_url").eq("id", SB_UID).maybeSingle().then(function (r) {
+    if (r.error || !r.data) return;
+    MY_PROFILE = r.data;
+    if (r.data.display_name && $("mename")) $("mename").textContent = r.data.display_name;
+    if (r.data.avatar_url && $("av")) {
+      $("av").innerHTML = '<img src="' + r.data.avatar_url + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';
+    }
+  });
+  sb.from("wallets").select("coins").eq("user_id", SB_UID).maybeSingle().then(function (r) {
+    if (r.error || !r.data) return;
+    if ($("myCoins")) $("myCoins").textContent = fmt(r.data.coins) + " عملة";
+  });
+}
+
+/* ===== المنتدى الحقيقي ===== */
+function loadPosts() {
+  if (!sb) return;
+  sb.from("posts").select("id,user_id,body,image_url,created_at")
+    .order("created_at", { ascending: false }).limit(50)
+    .then(function (r) {
+      if (r.error || !r.data) return;
+      var rows = r.data;
+      var ids = [];
+      for (var i = 0; i < rows.length; i++) if (ids.indexOf(rows[i].user_id) === -1) ids.push(rows[i].user_id);
+      var done = function (names) {
+        POSTS = rows.map(function (p) {
+          return { id: p.id, n: names[p.user_id] || "عضو", t: p.body || "", time: "", like: 0,
+                   liked: false, media: "", img: p.image_url || "", lock: 0, cmts: [] };
+        });
+        drawFeed();
+      };
+      if (!ids.length) { done({}); return; }
+      sb.from("profiles").select("id,display_name").in("id", ids).then(function (pr) {
+        var names = {};
+        if (!pr.error && pr.data) for (var k = 0; k < pr.data.length; k++) names[pr.data[k].id] = pr.data[k].display_name;
+        done(names);
+      });
+    });
+}
+
+function newPost(body, imageUrl) {
+  if (!sb || !SB_UID) { toast("لازم تدخل الأول"); return; }
+  if (!body && !imageUrl) return;
+  sb.from("posts").insert({ user_id: SB_UID, body: body || "", image_url: imageUrl || null }).then(function (r) {
+    if (r.error) { toast("مش قادر أنشر: " + r.error.message); return; }
+    toast("نشرت البوست");
+    loadPosts();
+  });
+}
+
 try { if (typeof supabase !== "undefined") sb = supabase.createClient(SB_URL, SB_KEY); } catch (e) { sb = null; }
 
 function rowToMsg(r) {
