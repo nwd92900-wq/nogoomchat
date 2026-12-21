@@ -995,6 +995,23 @@
 #room .micwrap{background:rgba(255,255,255,.80)!important}
 .mic .l{font-size:12px!important;font-weight:700}
 </style>
+<style>
+/* ===== الغرفة: لوحة شات واضحة + مسرح أصغر ===== */
+#room .chatcard{background:#fffdf9!important;border:1px solid rgba(205,178,120,.45)!important;
+  border-radius:22px!important;box-shadow:0 12px 30px rgba(90,60,10,.18)!important;
+  padding:8px 8px 6px!important;margin:0 12px 8px!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#room .chathead{padding:6px 8px 8px!important;border-bottom:1px solid rgba(205,178,120,.30)!important}
+#room .chatbody{background:#fbf7ee!important;border-radius:16px!important;padding:8px!important}
+#room .chatbody .msg{box-shadow:0 2px 8px rgba(90,60,10,.10)!important}
+#room .micwrap{padding:8px 8px 6px!important;background:#fffdf9!important;border-radius:18px!important}
+#room .microw{margin-bottom:6px!important;gap:4px!important}
+#room .mic .c{max-width:44px!important;font-size:17px!important;margin-bottom:3px!important}
+#room .mhint{display:none!important}
+#room .micctl{margin-top:0!important}
+#room .roombody{margin:8px 12px 0!important}
+.vstat.err{font-size:11.5px!important;line-height:1.5!important;padding:6px 10px!important}
+</style>
 </head>
 <body>
 <div class="app">
@@ -4565,9 +4582,13 @@ function withdrawSheet() {
         var v = parseInt(($("wAmt") || {}).value || "0", 10);
         if (!v || v < 500) { toast("الحد الأدنى 500 توكن"); return; }
         if (v > av) { toast("أكبر من المتاح"); return; }
-        WAL.withdrawn += v;
-        WAL.hist.unshift({ d: "النهاردة", a: "سحب " + fmt(v) + " توكن — " + wm, s: "مستني" });
-        closeS2(); drawWallet(); toast("طلب السحب اتبعت — " + fmt(v) + " توكن");
+        if (!sb || !SB_UID) { toast("سجّل دخول الأول"); return; }
+        sb.from("withdraw_requests").insert({ user_id: SB_UID, amount: v, method: wm }).then(function (r) {
+          if (r && r.error) { toast("مش قادر أبعت الطلب: " + r.error.message); return; }
+          WAL.withdrawn += v;
+          WAL.hist.unshift({ d: "النهاردة", a: "سحب " + fmt(v) + " توكن — " + wm, s: "مستني" });
+          closeS2(); drawWallet(); toast("طلب السحب اتبعت — " + fmt(v) + " توكن");
+        });
       };
     });
 }
