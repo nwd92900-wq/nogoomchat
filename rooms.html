@@ -1015,9 +1015,9 @@
 <style>
 /* ===== الرسايل: مين اللي بيقول إيه ===== */
 #room .chatbody{display:flex!important;flex-direction:column}
-#room .chatbody .msg{max-width:78%!important;align-self:flex-start!important;
+#room .chatbody .msg{max-width:78%!important;align-self:flex-start!important;margin-right:0!important;margin-left:auto!important;
   background:#fff!important;color:#1b1710!important}
-#room .chatbody .msg[data-who="أنت"]{align-self:flex-end!important;
+#room .chatbody .msg[data-who="أنت"]{align-self:flex-end!important;margin-left:0!important;margin-right:auto!important;
   background:linear-gradient(160deg,#ffe9a8,#f0c65a)!important;color:#3a2800!important}
 #room .chatbody .msg[data-who="النظام"]{align-self:center!important;max-width:94%!important;
   background:rgba(240,232,214,.95)!important;color:#5a4a26!important}
@@ -1833,7 +1833,6 @@ function sendText(v) {
   if (current) saveMsg(current.id, o);
   hideReplyBar();
   drawChat();
-  showTyping("سارة");
   return true;
 }
 
