@@ -2450,6 +2450,7 @@ $("addProd").onclick = function () {
     });
 };
 
+var SB_UID = null;
 function start(session) {
   var email = (session.user && session.user.email) || "";
   $("memeta").textContent = email;
@@ -2462,8 +2463,10 @@ function start(session) {
   if (typeof applyOwnerGate === "function") applyOwnerGate();
   $("gate").hidden = true; $("home").hidden = false;
   drawGrid();
-  loadProfile();
-  loadPosts();
+  setTimeout(function () {
+    try { if (typeof loadProfile === "function") loadProfile(); } catch (e) {}
+    try { if (typeof loadPosts === "function") loadPosts(); } catch (e) {}
+  }, 0);
 }
 
 sb.auth.getSession().then(function (res) {
@@ -4585,7 +4588,7 @@ if ($("wVisitors")) $("wVisitors").onclick = visitorsSheet;
 /* ===== الحفظ والرسائل اللايف (Supabase) ===== */
 var SB_URL = "https://ntqylwbhombmcjavlvtw.supabase.co";
 var SB_KEY = "sb_publishable_c7Ie9NXI61xMX2NGygBcIQ_uxG7UwjU";
-var sb = null, sbRoom = null, SB_UID = null;
+var sbRoom = null;
 
 /* ===== رفع الصور — دالة واحدة لكل التطبيق ===== */
 function uploadImage(file, cb) {
@@ -4668,7 +4671,7 @@ function newPost(body, imageUrl) {
   });
 }
 
-try { if (typeof supabase !== "undefined") sb = supabase.createClient(SB_URL, SB_KEY); } catch (e) { sb = null; }
+try { if (!sb && typeof supabase !== "undefined") sb = supabase.createClient(SB_URL, SB_KEY); } catch (e) { if (!sb) sb = null; }
 
 function rowToMsg(r) {
   var m = { who: r.author_name || "عضو", text: r.body || "" };
