@@ -2564,6 +2564,7 @@ function start(session) {
     try { if (typeof loadProfile === "function") loadProfile(); } catch (e) {}
     try { if (typeof loadPosts === "function") loadPosts(); } catch (e) {}
     try { if (typeof watchTopups === "function" && IS_OWNER) watchTopups(); } catch (e) {}
+    try { if (typeof watchDms === "function") watchDms(); } catch (e) {}
   }, 0);
 }
 
@@ -2731,11 +2732,69 @@ $("boxBtn").onclick = function(){
   }));
 };
 
-var DMS = [
-  { n: "سارة", last: "إنت فينك؟ مستنياك في الغرفة", un: 2, msgs: [{me:false,t:"إزيك"},{me:false,t:"إنت فينك؟ مستنياك في الغرفة"}] },
-  { n: "محمد", last: "ابعتلي اللينك", un: 1, msgs: [{me:false,t:"ابعتلي اللينك"}] },
-  { n: "نور", last: "تمام شكراً ❤️", un: 0, msgs: [{me:true,t:"اتسلي"},{me:false,t:"تمام شكراً ❤️"}] }
-];
+var DMS = [], dmChan = null;
+
+function loadDms() {
+  if (!sb || !SB_UID) return;
+  sb.from("dms").select("id,a,b,from_id,body,created_at")
+    .or("a.eq." + SB_UID + ",b.eq." + SB_UID)
+    .order("created_at", { ascending: true }).limit(300)
+    .then(function (r) {
+      if (r.error || !r.data) { DMS = []; drawDmList(); return; }
+      var byP = {}, order = [];
+      for (var i = 0; i < r.data.length; i++) {
+        var m = r.data[i];
+        var p = (String(m.a) === String(SB_UID)) ? m.b : m.a;
+        if (!byP[p]) { byP[p] = { uid: p, n: "", last: "", un: 0, msgs: [] }; order.push(p); }
+        byP[p].msgs.push({ me: String(m.from_id) === String(SB_UID), t: m.body });
+        byP[p].last = m.body;
+      }
+      DMS = order.map(function (p) { return byP[p]; });
+      if (!DMS.length) { drawDmList(); return; }
+      var ids = DMS.map(function (d) { return d.uid; });
+      sb.from("profiles").select("id,display_name").in("id", ids).then(function (pr) {
+        var nm = {};
+        if (!pr.error && pr.data) for (var j = 0; j < pr.data.length; j++) nm[pr.data[j].id] = pr.data[j].display_name;
+        for (var k = 0; k < DMS.length; k++) DMS[k].n = nm[DMS[k].uid] || ("عضو " + String(DMS[k].uid).slice(0, 4));
+        drawDmList();
+        if (dmOpen !== null && DMS[dmOpen]) drawDmThread();
+      });
+    });
+}
+
+function startDm(uid, name) {
+  if (!uid || !SB_UID) { toast("سجّل دخول الأول"); return; }
+  var idx = -1;
+  for (var i = 0; i < DMS.length; i++) if (String(DMS[i].uid) === String(uid)) idx = i;
+  if (idx === -1) {
+    DMS.push({ uid: String(uid), n: name || ("عضو " + String(uid).slice(0, 4)), last: "", un: 0, msgs: [] });
+    idx = DMS.length - 1;
+  }
+  try { closeS2(); } catch (e) {}
+  ovOn("dm");
+  openDmThread(idx);
+}
+
+function watchDms() {
+  if (!sb || !SB_UID || dmChan) return;
+  dmChan = sb.channel("dm:" + SB_UID).on("postgres_changes",
+    { event: "INSERT", schema: "public", table: "dms" },
+    function (p) {
+      var m = p.new; if (!m) return;
+      if (String(m.a) !== String(SB_UID) && String(m.b) !== String(SB_UID)) return;
+      if (String(m.from_id) === String(SB_UID)) return;
+      var p2 = (String(m.a) === String(SB_UID)) ? m.b : m.a;
+      var idx = -1;
+      for (var i = 0; i < DMS.length; i++) if (String(DMS[i].uid) === String(p2)) idx = i;
+      if (idx === -1) { DMS.push({ uid: p2, n: "عضو " + String(p2).slice(0, 4), last: "", un: 0, msgs: [] }); idx = DMS.length - 1; }
+      DMS[idx].msgs.push({ me: false, t: m.body });
+      DMS[idx].last = m.body;
+      if (dmOpen !== idx) DMS[idx].un = (DMS[idx].un || 0) + 1;
+      drawDmBadge();
+      if (dmOpen === idx) drawDmThread(); else drawDmList();
+      toast("رسالة جديدة");
+    }).subscribe();
+}
 var dmOpen = null;
 function drawDmBadge(){
   var t = 0;
@@ -2748,14 +2807,40 @@ function drawDmBadge(){
 function drawDmList(){
   var h = "";
   for (var i = 0; i < DMS.length; i++) {
-    h += '<div class="dmitem" data-i="' + i + '"><div class="uav">' + DMS[i].n.charAt(0) + '</div>' +
-         '<div><div class="dn">' + DMS[i].n + '</div><div class="dp">' + DMS[i].last + '</div></div>' +
+    h += '<div class="dmitem" data-i="' + i + '"><div class="uav">' + esc((DMS[i].n || "ع").charAt(0)) + '</div>' +
+         '<div><div class="dn">' + esc(DMS[i].n || "عضو") + '</div><div class="dp">' + esc(DMS[i].last || "") + '</div></div>' +
          (DMS[i].un ? '<span class="dmbadge">' + ar(DMS[i].un) + '</span>' : '') + '</div>';
   }
+  var here = [];
+  if (typeof PRES !== "undefined" && PRES) {
+    for (var p = 0; p < PRES.length; p++) {
+      if (PRES[p].uid === MY_PRES_KEY) continue;
+      if (!PRES[p].auid) continue;
+      var dup = false;
+      for (var d = 0; d < DMS.length; d++) if (String(DMS[d].uid) === String(PRES[p].auid)) dup = true;
+      if (!dup) here.push(PRES[p]);
+    }
+  }
+  if (here.length) {
+    h += '<div style="padding:12px 14px 6px;font-size:12px;color:#8a8a92;font-weight:700">اللي في الغرفة</div>';
+    for (var q = 0; q < here.length; q++) {
+      h += '<div class="dmitem" data-start="' + esc(String(here[q].auid)) + '"><div class="uav">' + esc((here[q].n || "ع").charAt(0)) + '</div>' +
+           '<div><div class="dn">' + esc(here[q].n || "عضو") + '</div><div class="dp">ابدأ رسالة</div></div></div>';
+    }
+  }
+  if (!h) h = '<div class="emptybox" style="padding:26px">مفيش رسايل لسه. ادخل غرفة وابعت لحد من اللي فيها.</div>';
   $("dmList").innerHTML = h;
   var els = $("dmList").querySelectorAll(".dmitem");
   for (var k = 0; k < els.length; k++) {
-    els[k].onclick = function () { openDmThread(+this.getAttribute("data-i")); };
+    els[k].onclick = function () {
+      var si = this.getAttribute("data-start");
+      if (si) {
+        var nmEl = this.querySelector(".dn");
+        startDm(si, nmEl ? nmEl.textContent : "");
+        return;
+      }
+      openDmThread(+this.getAttribute("data-i"));
+    };
   }
 }
 function drawDmThread(){
@@ -2782,20 +2867,19 @@ function dmBack(){
   $("dmThreadWrap").hidden = true;
   drawDmList();
 }
-$("dmBtn").onclick = function(){ dmBack(); ovOn("dm"); };
+$("dmBtn").onclick = function(){ dmBack(); ovOn("dm"); try { loadDms(); } catch (e) {} };
 $("dmX").onclick = function(){ ovOff("dm"); };
 $("dmSend").onclick = function(){
   var v = $("dmTxt").value.trim();
   if (!v || dmOpen === null) return;
-  DMS[dmOpen].msgs.push({ me: true, t: v });
-  DMS[dmOpen].last = v;
-  $("dmTxt").value = "";
-  drawDmThread();
-  setTimeout(function(){
-    DMS[dmOpen].msgs.push({ me: false, t: "تمام، وصلتني" });
-    DMS[dmOpen].last = "تمام، وصلتني";
-    drawDmThread();
-  }, 1200);
+  var d = DMS[dmOpen]; if (!d) return;
+  if (!sb || !SB_UID) { toast("سجّل دخول الأول"); return; }
+  if (!d.uid) { toast("مش عارف أبعت لمين"); return; }
+  d.msgs.push({ me: true, t: v }); d.last = v;
+  $("dmTxt").value = ""; drawDmThread();
+  sb.from("dms").insert({ a: String(SB_UID), b: String(d.uid), from_id: SB_UID, body: v }).then(function (r) {
+    if (r && r.error) toast("مش قادر أبعت: " + r.error.message);
+  });
 };
 $("dmTxt").addEventListener("keydown", function (e) { if (e.key === "Enter") $("dmSend").click(); });
 
