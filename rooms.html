@@ -2450,8 +2450,21 @@ function renderStore() {
       if (isOwner) editPrice(id);
       else {
         var p = findProduct(id);
-        if (id === "p13") musicSheet();
-        else toast("هتشتري " + p.name + " بـ " + p.price + " عملة");
+        if (!p) return;
+        if (id === "p13") { musicSheet(); return; }
+        if (!sb || !SB_UID) { toast("سجّل دخول الأول"); return; }
+        var pr = parseInt(p.price, 10) || 0;
+        if (!confirm("تشتري " + p.name + " بـ " + pr + " عملة؟")) return;
+        sb.rpc("buy_item", { p_name: p.name, p_price: pr }).then(function (r) {
+          if (r.error) {
+            var em = String(r.error.message || "");
+            toast(em.indexOf("رصيد") > -1 ? "رصيدك مش كفاية — اشحن الأول" : "مش قادر: " + em);
+            return;
+          }
+          var j = r.data || {};
+          if (typeof j.balance === "number") { COINS = j.balance; setCoins(); }
+          toast("اشتريت " + p.name);
+        });
       }
     };
   }
@@ -2506,6 +2519,7 @@ function start(session) {
   isOwner = OWNERS.indexOf(email) > -1;
   if ($("connAcct")) $("connAcct").textContent = email || "زائر";
   IS_OWNER = isOwner;
+  IS_MOD = isOwner;
   if (typeof applyOwnerGate === "function") applyOwnerGate();
   $("gate").hidden = true; $("home").hidden = false;
   drawGrid();
@@ -2530,12 +2544,13 @@ sb.auth.getSession().then(function (res) {
 function ar(n){ return String(n); }
 
 drawMics = function () {
+  var disp = (typeof micDisplay === "function") ? micDisplay() : seats;
   var h = "", rows = Math.ceil(micCount / 4);
   for (var row = 0; row < rows; row++) {
     h += '<div class="microw">';
     for (var i = row * 4; i < Math.min(row * 4 + 4, micCount); i++) {
-      var who = seats[i];
-      h += '<div class="mic ' + (who ? "on" : "") + '">' +
+      var who = disp[i];
+      h += '<div class="mic ' + (who ? "on" : "") + '"' + (who ? ' data-mwho="' + esc(who) + '"' : '') + '>' +
            '<div class="c">' + (who ? esc(who.charAt(0)) : "+") + '</div>' +
            '<div class="l">' + (who ? esc(who) : "مايك " + ar(i + 1)) + '</div>' +
            '</div>';
@@ -2546,6 +2561,8 @@ drawMics = function () {
   var els = $("mics").querySelectorAll(".mic");
   for (var k = 0; k < els.length; k++) {
     els[k].onclick = function () {
+      var mw = this.getAttribute("data-mwho");
+      if (mw && mw !== "أنت") { try { userCard(mw); } catch (e) {} return; }
       var idx = Array.prototype.indexOf.call(els, this);
       seats[idx] = seats[idx] ? null : "أنت";
       drawMics();
@@ -3617,7 +3634,7 @@ function joinPresence(roomId) {
     try { st = presChan.presenceState() || {}; } catch (e) { st = {}; }
     PRES = [];
     Object.keys(st).forEach(function (k) {
-      (st[k] || []).forEach(function (pp) { PRES.push({ n: (pp && pp.name) || "عضو", uid: k }); });
+      (st[k] || []).forEach(function (pp) { PRES.push({ n: (pp && pp.name) || "عضو", uid: k, auid: (pp && pp.uid) || null }); });
     });
     USERS = PRES.map(function (u) { return { n: u.n, b: "" }; });
     if ($("listeners")) $("listeners").textContent = PRES.length;
@@ -3627,7 +3644,7 @@ function joinPresence(roomId) {
     if (sb2 && sb2.innerHTML && sb2.innerHTML.indexOf("كل اللي في الغرفة") > -1) sb2.innerHTML = usersHTML();
   });
   presChan.subscribe(function (status) {
-    if (status === "SUBSCRIBED") { try { presChan.track({ name: me, at: Date.now() }); } catch (e) {} }
+    if (status === "SUBSCRIBED") { try { presChan.track({ name: me, uid: SB_UID || null, at: Date.now() }); } catch (e) {} }
   });
 }
 function leavePresence() {
@@ -4222,24 +4239,42 @@ function wireGifts() {
     for (var k = 0; k < GIFTS.length; k++) if (GIFTS[k].id === id) G = GIFTS[k];
     if (!G) return;
     var ppl = [];
-    for (var s = 0; s < seats.length; s++) if (seats[s]) ppl.push(seats[s]);
-    if (!ppl.length) ppl = ["سارة", "محمد", "نور", "خالد", "هدى"];
+    if (typeof PRES !== "undefined" && PRES && PRES.length) {
+      for (var s = 0; s < PRES.length; s++) {
+        if (PRES[s].uid === MY_PRES_KEY) continue;
+        ppl.push({ n: PRES[s].n || "عضو", uid: PRES[s].auid });
+      }
+    }
+    if (!ppl.length) { toast("مفيش حد تاني في الغرفة دلوقتي"); return; }
     var h = '<div class="gprev"><div class="gart big"><svg viewBox="0 0 48 48">' + G.a + '</svg></div>' +
             '<div class="gpn">' + G.n + '</div><div class="gpp">' + fmt(G.p) + ' عملة</div></div>' +
             '<div class="gsect">ابعت لمين؟</div><div class="gppl">';
-    for (var p = 0; p < ppl.length; p++) h += '<div class="gpick" data-p="' + esc(ppl[p]) + '"><div class="uav">' + esc(ppl[p].charAt(0)) + '</div>' + esc(ppl[p]) + '</div>';
+    for (var p = 0; p < ppl.length; p++) h += '<div class="gpick" data-p="' + esc(String(ppl[p].uid || "")) + '" data-n="' + esc(ppl[p].n) + '"><div class="uav">' + esc(ppl[p].n.charAt(0)) + '</div>' + esc(ppl[p].n) + '</div>';
     h += '</div>';
     openS2Raw("ابعت هدية", h);
     var pk = $("sheet2body").querySelectorAll("[data-p]");
     for (var q = 0; q < pk.length; q++) pk[q].onclick = function () {
-      var who = this.getAttribute("data-p");
-      if (COINS < G.p) { toast("رصيدك مش كفاية — اشحن الأول"); return; }
-      COINS -= G.p; setCoins();
-      msgs.push({ who: "أنت", text: "بعت " + G.n + " لـ " + who + " 🎁" });
-      try { $("gifts").textContent = (parseInt($("gifts").textContent, 10) || 0) + 1; } catch (e) {}
-      LOG.unshift({ t: "هدية " + G.n + " لـ " + who, v: "-" + fmt(G.p), time: "دلوقتي" });
-      closeS2(); drawChat(); giftCeleb(G, who);
-      toast("اتبعتت لـ " + who + " 🎁");
+      var toId = this.getAttribute("data-p"), who = this.getAttribute("data-n");
+      if (!sb || !SB_UID) { toast("سجّل دخول الأول"); return; }
+      if (!toId) { toast("مش عارف أبعت لمين — جرّب تحدّث الصفحة"); return; }
+      toast("بيبعت…");
+      sb.rpc("send_gift", {
+        p_room: String(current ? current.id : ""),
+        p_to: toId, p_to_name: who, p_gift: G.n, p_coins: G.p
+      }).then(function (r) {
+        if (r.error) {
+          var em = String(r.error.message || "");
+          toast(em.indexOf("رصيد") > -1 ? "رصيدك مش كفاية — اشحن الأول" : "مش قادر أبعت: " + em);
+          return;
+        }
+        var j = r.data || {};
+        if (typeof j.balance === "number") { COINS = j.balance; setCoins(); }
+        var o = { who: "أنت", text: "بعت " + G.n + " لـ " + who + " 🎁" };
+        msgs.push(o); if (current) saveMsg(current.id, o);
+        try { $("gifts").textContent = (parseInt($("gifts").textContent, 10) || 0) + 1; } catch (e) {}
+        closeS2(); drawChat(); giftCeleb(G, who);
+        toast("اتبعتت لـ " + who + " 🎁");
+      });
     };
   };
 }
@@ -4331,7 +4366,7 @@ function coinsSheet(name) {
     closeS2(); drawChat(); toast("اتبعت " + fmt(v * 0.9) + " عملة لـ " + name);
   };
 }
-var IS_MOD = true;
+var IS_MOD = false;
 var MY_ENTRY = "e1", MY_FRAME = "f1", PTS = 240, VIS_SUB = false;
 
 function levelOf(p) { return p >= 100 ? 2 : 1; }
@@ -4465,13 +4500,22 @@ function drawDaily() {
   $("dailyBtn").textContent = DAILY.claimed ? "استلمت" : "استلم";
 }
 function claimDaily() {
+  if (!sb || !SB_UID) { toast("سجّل دخول الأول"); return; }
   if (DAILY.claimed) { toast("استلمت هدية النهاردة، ارجع بكرة"); return; }
-  DAILY.claimed = true;
-  DAILY.streak = Math.min(7, DAILY.streak + 1);
-  COINS += DAILY.reward;
-  if ($("coins")) $("coins").textContent = fmt(COINS);
-  drawDaily();
-  toast("+" + DAILY.reward + " توكن — يوم " + DAILY.streak + " على التوالي");
+  sb.rpc("claim_daily", { p_amount: DAILY.reward }).then(function (r) {
+    if (r.error) { toast("مش قادر: " + r.error.message); return; }
+    var j = r.data || {};
+    DAILY.claimed = true;
+    DAILY.streak = Math.min(7, DAILY.streak + 1);
+    if (j.ok === false) {
+      if ($("coins")) $("coins").textContent = fmt(COINS);
+      drawDaily(); toast("استلمت هدية النهاردة، ارجع بكرة"); return;
+    }
+    if (typeof j.balance === "number") { COINS = j.balance; if ($("coins")) $("coins").textContent = fmt(COINS); }
+    if ($("wAmt")) $("wAmt").textContent = fmt(COINS) + " عملة";
+    drawDaily();
+    toast("+" + (j.coins || DAILY.reward) + " توكن — يوم " + DAILY.streak + " على التوالي");
+  });
 }
 /* ===== wallet ===== */
 var WAL = {
@@ -4916,9 +4960,20 @@ function saveMsg(roomId, m) {
   sb.from("room_messages").insert(msgToRow(roomId, m)).then(function () {});
 }
 
+var giftsChan = null;
 function subscribeRoom(roomId) {
   if (!sb) return;
   if (sbRoom) { try { sb.removeChannel(sbRoom); } catch (e) {} sbRoom = null; }
+  if (giftsChan) { try { sb.removeChannel(giftsChan); } catch (e) {} giftsChan = null; }
+  giftsChan = sb.channel("gifts:" + roomId).on("postgres_changes",
+    { event: "INSERT", schema: "public", table: "gifts", filter: "room_id=eq." + String(roomId) },
+    function (p) {
+      var g = p.new; if (!g) return;
+      if (SB_UID && g.from_id && String(g.from_id) === String(SB_UID)) return;
+      var line = (g.from_name || "حد") + " بعت " + (g.gift_key || "هدية") + " لـ " + (g.to_name || "");
+      msgs.push({ who: "النظام", text: line + " 🎁", sys: true }); drawChat();
+      try { toast("🎁 " + line); } catch (e) {}
+    }).subscribe();
   sbRoom = sb.channel("room:" + roomId).on("postgres_changes",
     { event: "INSERT", schema: "public", table: "room_messages", filter: "room_id=eq." + String(roomId) },
     function (p) {
