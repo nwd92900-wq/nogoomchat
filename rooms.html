@@ -4809,6 +4809,20 @@ function subscribeRoom(roomId) {
    حط App ID بتاعك من console.agora.io بين العلامتين */
 var AGORA_APP_ID = "1580efa53b9d4a87bc6c2f5c9a9ffcb2";
 var vClient = null, vTrack = null, vJoined = false, vChannel = "";
+var AGORA_TOKEN_URL = "https://ntqylwbhombmcjavlvtw.supabase.co/functions/v1/agora-token";
+
+function vGetToken(ch, uid) {
+  var u = AGORA_TOKEN_URL + "?channel=" + encodeURIComponent(ch) + "&uid=" + uid;
+  return fetch(u, { cache: "no-store" }).then(function (r) {
+    return r.text().then(function (t) {
+      if (!r.ok) throw new Error("توكن: " + r.status + " " + t.slice(0, 140));
+      var j = null;
+      try { j = JSON.parse(t); } catch (e) { throw new Error("رد غير مفهوم من السيرفر"); }
+      if (!j || !j.token) throw new Error("السيرفر رجّع بدون توكن");
+      return j.token;
+    });
+  });
+}
 
 function vStatus(t, k) {
   var el = document.getElementById("vstat");
@@ -4830,7 +4844,10 @@ function joinVoice(ch) {
       if (mediaType === "audio" && user.audioTrack) user.audioTrack.play();
     });
   });
-  vClient.join(AGORA_APP_ID, ch, null, null).then(function () {
+  var vUid = Math.floor(Math.random() * 900000) + 1000;
+  vGetToken(ch, vUid).then(function (tk) {
+    return vClient.join(AGORA_APP_ID, ch, tk, vUid);
+  }).then(function () {
     return AgoraRTC.createMicrophoneAudioTrack();
   }).then(function (t) {
     vTrack = t;
