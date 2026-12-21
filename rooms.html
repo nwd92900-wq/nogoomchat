@@ -967,6 +967,34 @@
 </style>
 <style>/* hidden must always win over display:flex rules */
 [hidden]{display:none!important}</style>
+<style>
+/* ===== تباين وقراءة الشات — طبقة تصحيح ===== */
+#room .chatcard{background:rgba(255,255,255,.74)!important;border:0!important;border-radius:22px!important;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  box-shadow:0 10px 28px rgba(90,60,10,.16);padding:10px 10px 6px;margin:0 12px 8px}
+#room .chathead{color:#33270a!important;font-weight:800;font-size:14px!important;padding:0 4px 6px!important}
+#room .chathead span{color:#6b5a2e!important;font-size:11.5px!important;font-weight:600}
+#room .chatbody{background:transparent!important;padding:2px 2px 0!important}
+#room .chatbody .msg{background:#fff!important;color:#1b1710!important;font-size:14.5px!important;
+  line-height:1.75!important;box-shadow:0 3px 10px rgba(90,60,10,.13)}
+#room .chatbody .msg b{font-size:12px!important;color:#7a5704!important;letter-spacing:0}
+#room .chatbody .msg[data-who="أنت"] b{color:#6b4a00!important}
+#room .chatbody .msg[data-who="النظام"]{background:rgba(255,255,255,.88)!important;color:#463619!important}
+#room .emptybox{background:rgba(255,255,255,.88)!important;color:#463619!important;font-size:13px!important}
+.vstat{margin:10px 14px 0!important;font-size:13px!important;font-weight:700!important;
+  color:#3f3009!important;background:rgba(255,255,255,.88);border-radius:14px;
+  padding:7px 12px;min-height:0}
+.vstat:empty{display:none!important}
+.vstat.ok{color:#0f6b3c!important;background:rgba(226,250,236,.95)}
+.vstat.err{color:#a01f12!important;background:rgba(255,236,233,.96)}
+.vstat.warn{color:#7a5300!important;background:rgba(255,247,219,.96)}
+.typingline{font-size:12.5px!important;color:#463619!important;opacity:1!important;font-weight:600}
+.rbtxt{font-size:13px!important;color:#463619!important}
+.msg .qte{font-size:12.5px!important;color:#463619!important}
+#room .inputbar{box-shadow:0 8px 22px rgba(120,90,20,.22)!important}
+#room .micwrap{background:rgba(255,255,255,.80)!important}
+.mic .l{font-size:12px!important;font-weight:700}
+</style>
 </head>
 <body>
 <div class="app">
@@ -3001,8 +3029,18 @@ $("setName").onclick = function(){
   openS2Raw("تغيير الاسم", '<div class="sin"><input id="newName" value="نجاح"><button id="saveName">حفظ</button></div>');
   setTimeout(function(){
     $("saveName").onclick = function(){
-      var v = $("newName").value.trim() || "نجاح";
-      $("pnm").textContent = v; $("mename").textContent = v; closeS2(); toast("الاسم اتغير");
+      var v = $("newName").value.trim();
+      if (!v) { toast("اكتب اسم"); return; }
+      if (!sb || !SB_UID) { toast("سجّل دخول الأول"); return; }
+      sb.from("profiles").update({ display_name: v }).eq("id", SB_UID).then(function (r) {
+        if (r && r.error) { toast("مش قادر أحفظ: " + r.error.message); return; }
+        MY_NAME = v; MY_PROFILE = { display_name: v };
+        if ($("pnm")) $("pnm").textContent = v;
+        if ($("mename")) $("mename").textContent = v;
+        try { if (presChan) presChan.track({ name: v, at: Date.now() }); } catch (e) {}
+        try { if (typeof drawMics === "function") drawMics(); } catch (e) {}
+        closeS2(); toast("الاسم اتغير");
+      });
     };
   }, 40);
 };
@@ -4668,8 +4706,28 @@ drawInvGates();
 drawInvList2();
 if ($("goInvite")) $("goInvite").onclick = openInvite;
 if ($("invBack")) $("invBack").onclick = function(){ $("invite").hidden = true; $("settings").hidden = false; window.scrollTo(0,0); };
-if ($("invCopy")) $("invCopy").onclick = function(){ toast("اتنسخ: " + INV.code); };
-if ($("invShare")) $("invShare").onclick = function(){ toast("هيتبعت على واتساب"); };
+if ($("invCopy")) $("invCopy").onclick = function(){
+  var c = String(INV.code || "");
+  var done = function () { toast("اتنسخ: " + c); };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(c).then(done, fallbackCopy); }
+    else fallbackCopy();
+  } catch (e) { fallbackCopy(); }
+  function fallbackCopy() {
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = c; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      document.execCommand("copy"); document.body.removeChild(ta); done();
+    } catch (e2) { toast("كود الدعوة: " + c); }
+  }
+};
+if ($("invShare")) $("invShare").onclick = function(){
+  var c = String(INV.code || "");
+  var msg = "انضم لنجوم شات معايا: https://nwd92900-wq.github.io/nogoomchat/ — كود الدعوة " + c;
+  try { window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank"); }
+  catch (e) { toast("كود الدعوة: " + c); }
+};
 if ($("goMissions")) $("goMissions").onclick = openMissions;
 if ($("misBack")) $("misBack").onclick = function(){ $("missions").hidden = true; goHome(); };
 if ($("dailyBtn")) $("dailyBtn").onclick = claimDaily;
@@ -4741,6 +4799,8 @@ function loadProfile() {
     if (r.error || !r.data) return;
     MY_PROFILE = r.data;
     if ($("mename")) $("mename").textContent = r.data.display_name || "عضو";
+    if ($("pnm")) $("pnm").textContent = r.data.display_name || "عضو";
+    if ($("pid")) $("pid").textContent = String(SB_UID || "").slice(0, 8);
     try { maybeAskName(); } catch (e) {}
     if (r.data.avatar_url && $("av")) {
       $("av").innerHTML = '<img src="' + r.data.avatar_url + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';
