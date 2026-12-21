@@ -4624,7 +4624,7 @@ function loadProfile() {
   sb.from("profiles").select("display_name,avatar_url").eq("id", SB_UID).maybeSingle().then(function (r) {
     if (r.error || !r.data) return;
     MY_PROFILE = r.data;
-    if (r.data.display_name && $("mename")) $("mename").textContent = r.data.display_name;
+    if ($("mename")) $("mename").textContent = r.data.display_name || "عضو";
     if (r.data.avatar_url && $("av")) {
       $("av").innerHTML = '<img src="' + r.data.avatar_url + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';
     }
@@ -4632,6 +4632,7 @@ function loadProfile() {
   sb.from("wallets").select("coins").eq("user_id", SB_UID).maybeSingle().then(function (r) {
     if (r.error || !r.data) return;
     if ($("myCoins")) $("myCoins").textContent = fmt(r.data.coins) + " عملة";
+    if ($("wAmt")) $("wAmt").textContent = fmt(r.data.coins) + " عملة";
   });
 }
 
