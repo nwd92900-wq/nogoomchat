@@ -3426,7 +3426,7 @@ function admHTML(){
     for (var a = 0; a < TOPUPS.length; a++) {
       var T = TOPUPS[a];
       h += '<div class="acard"><div class="arow"><div class="uav">' + String(T.sender_number || T.method || "؟").charAt(0) + '</div>' +
-           '<div class="an">' + fmt(T.amount_coins) + ' عملة<div class="asub">' + fmt(T.amount_money) + ' جنيه · ' + (T.method || "") + (T.sender_number ? ' · ' + T.sender_number : '') + '</div></div>' +
+           '<div class="an">' + fmt(T.amount_coins) + ' عملة<div class="asub">' + (TNAMES[T.user_id] || ('عضو ' + String(T.user_id).slice(0, 6))) + ' · ' + fmt(T.amount_money) + ' جنيه · ' + (T.method || "") + '</div></div>' +
            '<button class="ano" data-no="' + T.id + '">رفض</button>' +
            '<button class="aok" data-ok="' + T.id + '">موافقة</button></div></div>';
     }
@@ -3547,7 +3547,7 @@ function admHTML(){
   }
   return h;
 }
-var TOPUPS = [], topupChan = null, OUSERS = [];
+var TOPUPS = [], topupChan = null, OUSERS = [], TNAMES = {};
 function loadUsers() {
   if (!sb || !IS_OWNER) return;
   sb.from("profiles").select("id,display_name").limit(200).then(function (r) {
@@ -3572,7 +3572,14 @@ function loadTopups(redraw){
     .then(function (r) {
       if (r.error || !r.data) return;
       TOPUPS = r.data;
-      if (redraw && admTab === "appr") drawAdm();
+      var tids = [];
+      for (var q = 0; q < TOPUPS.length; q++) if (tids.indexOf(TOPUPS[q].user_id) === -1) tids.push(TOPUPS[q].user_id);
+      if (!tids.length) { if (redraw && admTab === "appr") drawAdm(); return; }
+      sb.from("profiles").select("id,display_name").in("id", tids).then(function (pr) {
+        TNAMES = {};
+        if (!pr.error && pr.data) for (var z = 0; z < pr.data.length; z++) TNAMES[pr.data[z].id] = pr.data[z].display_name;
+        if (redraw && admTab === "appr") drawAdm();
+      });
     });
 }
 
@@ -3636,6 +3643,7 @@ function drawAdm(){
       if (r.error) { toast("مش قادر أوافق: " + r.error.message); return; }
       toast("اتوافق — والعملات اتضافت لرصيده");
       loadTopups(true);
+      try { if (typeof loadProfile === "function") loadProfile(); } catch (e) {}
     });
   };
   if ($("ocGo")) $("ocGo").onclick = function () {
@@ -3974,6 +3982,7 @@ function g3win(){
 $("g3X").onclick = g3close;
 
 $("goSettings").onclick = openSettings;
+try { var meBtn = document.querySelector('[data-nav="me"], #navMe'); if (meBtn) meBtn.addEventListener("click", function(){ setTimeout(function(){ try { loadProfile(); } catch(e){} }, 50); }); } catch (e) {}
 $("setBack").onclick = function(){ $("settings").hidden = true; $("me").hidden = false; window.scrollTo(0, 0); };
 
 $("goAdmin").onclick = openAdmin;
