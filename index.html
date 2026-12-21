@@ -90,7 +90,6 @@ input:focus{border-color:var(--gold2);box-shadow:0 0 0 3px rgba(240,195,62,.22)}
       <button class="back" id="back1">غيّر الرقم</button>
     </div>
 
-    <button class="btn ghost" id="guest">دخول كزائر</button>
   </div>
 
   <p class="terms">بالدخول أنت موافق على <b>شروط الاستخدام</b> و<b>سياسة الخصوصية</b></p>
@@ -146,16 +145,6 @@ document.getElementById("verify").onclick = function () {
 document.getElementById("back1").onclick = function () {
   document.getElementById("step2").hidden = true;
   document.getElementById("step1").hidden = false;
-};
-
-document.getElementById("guest").onclick = function () {
-  err("e1", "", true);
-  if (sb && sb.auth && sb.auth.signInAnonymously) {
-    sb.auth.signInAnonymously().then(function (r) {
-      if (!r.error && r.data && r.data.session) { go(); return; }
-      go();
-    }).catch(function () { go(); });
-  } else { go(); }
 };
 
 sb.auth.getSession().then(function (r) {

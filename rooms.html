@@ -1826,6 +1826,7 @@ $("rbx").onclick = hideReplyBar;
 
 function sendText(v) {
   if (!v) return false;
+  if (!sb || !SB_UID) { toast("مش مسجل دخول — رسايلك مش هتوصل لحد. سجّل دخول الأول"); return false; }
   var o = { who: "أنت", text: v };
   if (pmTo) o.pm = true;
   if (replyTo != null && msgs[replyTo]) o.rt = { who: msgs[replyTo].who, text: msgs[replyTo].text || "رسالة متحركة" };
@@ -1900,6 +1901,10 @@ function openRoom(id) {
   $("home").hidden = true; $("soon").hidden = true; $("store").hidden = true; $("room").hidden = false;
   window.scrollTo(0, 0);
   enterRoom("أنت", MY_ENTRY);
+  if (!SB_UID) {
+    msgs.push({ who: "النظام", text: "مش مسجل دخول — رسايلك مش هتوصل للناس. اقفل التطبيق وادخل تاني بحسابك.", sys: true });
+    drawChat();
+  }
   joinVoice(current.id);
   loadMessages(current.id);
   subscribeRoom(current.id);
@@ -5230,9 +5235,11 @@ function loadMessages(roomId) {
 }
 
 function saveMsg(roomId, m) {
-  if (!sb) return;
-  if (!SB_UID) return;
-  sb.from("room_messages").insert(msgToRow(roomId, m)).then(function () {});
+  if (!sb) { toast("مش متصل — الرسالة مش هتوصل"); return; }
+  if (!SB_UID) { toast("مش مسجل دخول — الرسالة مش هتوصل"); return; }
+  sb.from("room_messages").insert(msgToRow(roomId, m)).then(function (r) {
+    if (r && r.error) toast("الرسالة مش اتبعتت: " + r.error.message);
+  });
 }
 
 var giftsChan = null;
