@@ -2454,6 +2454,7 @@ function start(session) {
   $("memeta").textContent = email;
   $("mename").textContent = email ? email.split("@")[0] : "أهلاً";
   $("av").textContent = (email.charAt(0) || "ن").toUpperCase();
+  SB_UID = (session.user && session.user.id) || null;
   isOwner = OWNERS.indexOf(email) > -1;
   if ($("connAcct")) $("connAcct").textContent = email || "زائر";
   IS_OWNER = isOwner;
@@ -4529,31 +4530,30 @@ if ($("wVisitors")) $("wVisitors").onclick = visitorsSheet;
 /* ===== الحفظ والرسائل اللايف (Supabase) ===== */
 var SB_URL = "https://ntqylwbhombmcjavlvtw.supabase.co";
 var SB_KEY = "sb_publishable_c7Ie9NXI61xMX2NGygBcIQ_uxG7UwjU";
-var sb = null, sbRoom = null;
+var sb = null, sbRoom = null, SB_UID = null;
 try { if (typeof supabase !== "undefined") sb = supabase.createClient(SB_URL, SB_KEY); } catch (e) { sb = null; }
 
 function rowToMsg(r) {
-  var m = { who: r.who, text: r.body || "" };
-  if (r.kind === "gif") m.gif = r.payload;
-  else if (r.kind === "img") m.img = r.payload;
-  else if (r.kind === "stk") m.stk = +r.payload;
-  if (r.pm) m.pm = true;
-  if (r.reply_who) m.rt = { who: r.reply_who, text: r.reply_body || "" };
+  var m = { who: r.author_name || "عضو", text: r.body || "" };
+  if (r.kind === "gif") m.gif = r.media_url;
+  else if (r.kind === "img") m.img = r.media_url;
+  else if (r.kind === "stk") m.stk = +r.media_url;
+  if (r.reply_to_name) m.rt = { who: r.reply_to_name, text: r.reply_to_body || "" };
   return m;
 }
 
 function msgToRow(roomId, m) {
-  var row = { room_id: roomId, who: m.who, body: m.text || "", kind: "text", pm: !!m.pm };
-  if (m.gif) { row.kind = "gif"; row.payload = m.gif; }
-  else if (m.img) { row.kind = "img"; row.payload = m.img; }
-  else if (m.stk != null) { row.kind = "stk"; row.payload = String(m.stk); }
-  if (m.rt) { row.reply_who = m.rt.who; row.reply_body = m.rt.text || ""; }
+  var row = { room_id: String(roomId), user_id: SB_UID, author_name: m.who || "", body: m.text || "", kind: "text" };
+  if (m.gif) { row.kind = "gif"; row.media_url = m.gif; }
+  else if (m.img) { row.kind = "img"; row.media_url = m.img; }
+  else if (m.stk != null) { row.kind = "stk"; row.media_url = String(m.stk); }
+  if (m.rt) { row.reply_to_name = m.rt.who; row.reply_to_body = m.rt.text || ""; }
   return row;
 }
 
 function loadMessages(roomId) {
   if (!sb) return;
-  sb.from("messages").select("*").eq("room_id", roomId).order("created_at", { ascending: true }).limit(80)
+  sb.from("room_messages").select("id,room_id,user_id,author_name,body,kind,media_url,reply_to_name,reply_to_body,created_at").eq("room_id", String(roomId)).order("created_at", { ascending: true }).limit(80)
     .then(function (r) {
       if (r.error || !r.data || !r.data.length) return;
       if (!current || current.id !== roomId) return;
@@ -4564,14 +4564,15 @@ function loadMessages(roomId) {
 
 function saveMsg(roomId, m) {
   if (!sb) return;
-  sb.from("messages").insert(msgToRow(roomId, m)).then(function () {});
+  if (!SB_UID) return;
+  sb.from("room_messages").insert(msgToRow(roomId, m)).then(function () {});
 }
 
 function subscribeRoom(roomId) {
   if (!sb) return;
   if (sbRoom) { try { sb.removeChannel(sbRoom); } catch (e) {} sbRoom = null; }
   sbRoom = sb.channel("room:" + roomId).on("postgres_changes",
-    { event: "INSERT", schema: "public", table: "messages", filter: "room_id=eq." + roomId },
+    { event: "INSERT", schema: "public", table: "room_messages", filter: "room_id=eq." + String(roomId) },
     function (p) {
       if (!current || current.id !== roomId) return;
       var m = rowToMsg(p.new);
